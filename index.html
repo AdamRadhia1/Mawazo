@@ -118,6 +118,36 @@
       var(--orb-edge) 100%);
     transition: background .6s;
     flex-shrink: 0;
+    position: relative;
+  }
+  /* Dizzy effect: ghost copies of the orb orbit at different speeds while the orb sways. */
+  .orb .ghost {
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    background: inherit;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .5s;
+  }
+  .orb.spinning { animation: orb-woozy 1.6s ease-in-out infinite; }
+  .orb.spinning .ghost {
+    opacity: .5;
+    animation: ghost-orbit var(--dur) linear infinite var(--dir, normal);
+  }
+  @keyframes ghost-orbit {
+    from { transform: rotate(0deg)   translateX(var(--r)) rotate(0deg)    scale(var(--s)); }
+    50%  { transform: rotate(180deg) translateX(calc(var(--r) * .4)) rotate(-180deg) scale(calc(var(--s) * 1.12)); }
+    to   { transform: rotate(360deg) translateX(var(--r)) rotate(-360deg) scale(var(--s)); }
+  }
+  @keyframes orb-woozy {
+    0%   { transform: rotate(0deg)   scale(1);    filter: hue-rotate(0deg)   blur(0px); }
+    25%  { transform: rotate(-9deg)  scale(1.05); filter: hue-rotate(30deg)  blur(1.5px); }
+    50%  { transform: rotate(0deg)   scale(.97);  filter: hue-rotate(0deg)   blur(0px); }
+    75%  { transform: rotate(9deg)   scale(1.05); filter: hue-rotate(-30deg) blur(1.5px); }
+    100% { transform: rotate(0deg)   scale(1);    filter: hue-rotate(0deg)   blur(0px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .orb.spinning, .orb.spinning .ghost { animation-duration: 4s; }
   }
 
   .thought {
@@ -187,7 +217,12 @@
 </nav>
 
 <main>
-  <div class="orb" id="orb" aria-hidden="true"></div>
+  <div class="orb" id="orb" aria-hidden="true">
+    <span class="ghost" style="--r:46px;--s:1;--dur:1.1s"></span>
+    <span class="ghost" style="--r:70px;--s:.92;--dur:1.7s;--dir:reverse"></span>
+    <span class="ghost" style="--r:28px;--s:1.06;--dur:.8s"></span>
+    <span class="ghost" style="--r:90px;--s:.85;--dur:2.3s;--dir:reverse"></span>
+  </div>
 
   <form class="thought" id="thought">
     <input type="text" id="idea" placeholder="What are you thinking?" aria-label="What are you thinking?">
@@ -208,10 +243,16 @@
 
   document.getElementById('thought').addEventListener('submit', e => {
     e.preventDefault();
+    if (submitting) return;
+    submitting = true;
     const v = document.getElementById('idea').value.trim();
     if (v) sessionStorage.setItem('mawazo-idea', v);
-    location.href = 'board.html';
+    // Spin the orb while "generating", then head to the board.
+    document.getElementById('orb').classList.add('spinning');
+    document.getElementById('idea').blur();
+    setTimeout(() => { location.href = 'board.html'; }, 2000);
   });
+  let submitting = false;
 
   const palettes = [
     ['#E96467', '#CCE018'],
