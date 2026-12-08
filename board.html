@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mawazo — Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Intel+One+Mono:wght@700&family=Krona+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://use.typekit.net/fxi2hax.css">
+<style>
+  /* Gear Wide Bold: uses an installed copy, or drop the font file next to this page as fonts/GearWide-Bold.woff2 */
+  @font-face {
+    font-family: "Gear Wide";
+    font-weight: 700;
+    src: local("Gear Wide Bold"), local("GearWide-Bold"), local("Gear Wide"),
+         url("fonts/GearWide-Bold.woff2") format("woff2"),
+         url("fonts/GearWide-Bold.otf") format("opentype");
+  }
+  :root {
+    --bg-top: #1e1e1e;
+    --bg-bottom: #5a403f;
+    --fg: #ffffff;
+    --toggle-track: #5a3f3f;
+    --accent: #ff1f6b;
+  }
+  body.light {
+    --bg-top: #fff6f0;
+    --bg-bottom: #f1c9c4;
+    --fg: #1a0f0f;
+    --toggle-track: #c9a9a6;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    font-family: "Intel One Mono", ui-monospace, Menlo, monospace;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--fg);
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%) fixed;
+    display: flex;
+    flex-direction: column;
+    padding: 0 20px 24px;
+  }
+
+  /* ---------- Header ---------- */
+  .logo {
+    display: block;
+    margin: 28px auto 0;
+    width: min(432px, 60vw);
+    height: auto;
+  }
+  .logo text { font-family: "gear-wide", "Gear Wide", "Krona One", sans-serif; font-weight: 700; font-style: normal; }
+
+  /* ---------- Nav ---------- */
+  nav {
+    position: relative;
+    height: 62px;
+    margin-top: 70px;
+    font-size: 11px;
+    letter-spacing: .04em;
+  }
+  nav a, nav button, nav label {
+    position: absolute;
+    bottom: 6px;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+  nav a:hover, nav button:hover { opacity: .65; }
+  .nav-back      { left: 31px; }
+  .nav-profile   { left: 151px; }
+  .nav-reshuffle { left: calc(50% - 46px); }
+  .nav-about     { right: 32px; }
+  .mode { right: 232px; display: flex; align-items: center; gap: 12px; bottom: 10px; }
+  .switch {
+    position: relative;
+    width: 71px; height: 23px;
+    border-radius: 12px;
+    background: var(--toggle-track);
+    transition: background .3s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 1px; left: 0;
+    width: 32px; height: 21px;
+    border-radius: 11px;
+    background: #fff;
+    transition: transform .3s;
+  }
+  body.light .switch::after { transform: translateX(39px); }
+  .mode input { position: absolute; opacity: 0; pointer-events: none; }
+
+  /* ---------- Panel ---------- */
+  .panel {
+    position: relative;
+    flex: 1;
+    min-height: 600px;
+    background: #fff;
+    border-radius: 40px;
+    padding: 32px 18px 32px;
+    color: #1a0f0f;
+  }
+
+  .add {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--accent);
+    cursor: pointer;
+    position: relative;
+    transition: transform .15s;
+  }
+  .add:hover { transform: scale(1.08); }
+  .add::before, .add::after {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    background: #fff;
+    border-radius: 2px;
+    transform: translate(-50%, -50%);
+  }
+  .add::before { width: 24px; height: 8px; }
+  .add::after  { width: 8px;  height: 24px; }
+
+  .notes {
+    margin-top: 28px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+  }
+  .note {
+    min-height: 140px;
+    border-radius: 20px;
+    padding: 16px;
+    background: #fbe9ee;
+    font-size: 13px;
+    letter-spacing: .04em;
+    outline: 0;
+    border: 2px solid transparent;
+  }
+  .note:focus { border-color: var(--accent); }
+
+  @media (max-width: 760px) {
+    nav { height: 100px; margin-top: 40px; }
+    nav a, nav button, nav label { bottom: auto; top: 0; }
+    .nav-back { left: 10px; }
+    .nav-profile { left: 90px; }
+    .nav-reshuffle { left: auto; right: 10px; }
+    .mode { right: auto; left: 10px; top: 36px; }
+    .nav-about { right: 10px; top: 36px; }
+    .panel { border-radius: 28px; }
+  }
+</style>
+</head>
+<body>
+
+<svg class="logo" viewBox="0 0 432 44" role="img" aria-label="Mawazo">
+  <defs>
+    <linearGradient id="metal" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0"    stop-color="#5f4545"/>
+      <stop offset="0.22" stop-color="#9a8686"/>
+      <stop offset="0.5"  stop-color="#ffffff"/>
+      <stop offset="0.78" stop-color="#b9acac"/>
+      <stop offset="1"    stop-color="#6f5a5a"/>
+    </linearGradient>
+  </defs>
+  <text x="0" y="44" font-size="61" textLength="432" lengthAdjust="spacingAndGlyphs" fill="url(#metal)">MAWAZO</text>
+</svg>
+
+<nav>
+  <a class="nav-back" href="index.html">Back</a>
+  <a class="nav-profile" href="#profile">Profile</a>
+  <button class="nav-reshuffle" type="button" id="reshuffle">Reshuffle</button>
+
+  <label class="mode">
+    <span>Dark mode</span>
+    <input type="checkbox" id="mode" checked aria-label="Dark mode">
+    <span class="switch" aria-hidden="true"></span>
+  </label>
+  <a class="nav-about" href="#about">About Mawazo</a>
+</nav>
+
+<section class="panel" aria-label="Ideas board">
+  <button class="add" id="add" type="button" aria-label="Add an idea"></button>
+  <div class="notes" id="notes"></div>
+</section>
+
+<script>
+  const body = document.body;
+  const mode = document.getElementById('mode');
+  mode.addEventListener('change', () => body.classList.toggle('light', !mode.checked));
+
+  const notes = document.getElementById('notes');
+  const tints = ['#fbe9ee', '#f3f7c9', '#e4f5ee', '#e9e6fb', '#ffeedd'];
+
+  function addNote(text = '') {
+    const n = document.createElement('div');
+    n.className = 'note';
+    n.contentEditable = 'true';
+    n.textContent = text;
+    n.style.background = tints[notes.children.length % tints.length];
+    notes.appendChild(n);
+    n.focus();
+  }
+  document.getElementById('add').addEventListener('click', () => addNote());
+
+  document.getElementById('reshuffle').addEventListener('click', () => {
+    const items = [...notes.children];
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    items.forEach(el => notes.appendChild(el));
+  });
+
+  // Carry the idea typed on the landing page into the board.
+  const idea = sessionStorage.getItem('mawazo-idea');
+  if (idea) { addNote(idea); sessionStorage.removeItem('mawazo-idea'); }
+</script>
+</body>
+</html>

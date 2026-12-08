@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mawazo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Intel+One+Mono:wght@700&family=Krona+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://use.typekit.net/fxi2hax.css">
+<style>
+  /* Gear Wide Bold: uses an installed copy, or drop the font file next to this page as fonts/GearWide-Bold.woff2 */
+  @font-face {
+    font-family: "Gear Wide";
+    font-weight: 700;
+    src: local("Gear Wide Bold"), local("GearWide-Bold"), local("Gear Wide"),
+         url("fonts/GearWide-Bold.woff2") format("woff2"),
+         url("fonts/GearWide-Bold.otf") format("opentype");
+  }
+  :root {
+    --bg-top: #000000;
+    --bg-bottom: #482b2b;
+    --fg: #ffffff;
+    --toggle-track: #5a3f3f;
+    --input-bg: #ffffff;
+    --placeholder: #9b8585;
+    --orb-center: #E96467;
+    --orb-edge: #CCE018;
+  }
+  body.light {
+    --bg-top: #fff6f0;
+    --bg-bottom: #f1c9c4;
+    --fg: #1a0f0f;
+    --toggle-track: #c9a9a6;
+    --input-bg: #ffffff;
+    --placeholder: #9b8585;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { min-height: 100%; }
+
+  body {
+    min-height: 100vh;
+    font-family: "Intel One Mono", ui-monospace, Menlo, monospace;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--fg);
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%) fixed;
+    transition: color .3s;
+    overflow-x: hidden;
+  }
+
+  /* ---------- Nav ---------- */
+  nav {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 0;
+    font-size: 11px;
+    letter-spacing: .04em;
+  }
+  nav a, nav button, nav label {
+    position: absolute;
+    top: 170px;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    line-height: 18px;
+  }
+  nav a:hover, nav button:hover { opacity: .65; }
+  .nav-profile { left: 34px; }
+  .nav-shuffle { left: 160px; }
+  .nav-about   { right: 40px; }
+  .mode {
+    right: 201px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .switch {
+    position: relative;
+    width: 71px; height: 23px;
+    border-radius: 12px;
+    background: var(--toggle-track);
+    transition: background .3s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 1px; left: 0;
+    width: 32px; height: 21px;
+    border-radius: 11px;
+    background: #fff;
+    transition: transform .3s;
+  }
+  body.light .switch::after { transform: translateX(39px); }
+  .mode input { position: absolute; opacity: 0; pointer-events: none; }
+
+  /* ---------- Hero ---------- */
+  main {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 159px;
+    padding-bottom: 120px;
+  }
+
+  .orb {
+    width: 312px; height: 312px;
+    border-radius: 50%;
+    background: radial-gradient(circle closest-side at center,
+      var(--orb-center) 0%,
+      var(--orb-center) 29%,
+      var(--orb-edge) 100%);
+    transition: background .6s;
+    flex-shrink: 0;
+  }
+
+  .thought {
+    margin-top: 87px;
+    width: 312px; height: 62px;
+    border-radius: 16px;
+    background: var(--input-bg);
+    display: flex; align-items: center;
+    padding: 0 20px;
+  }
+  .thought input {
+    width: 100%;
+    border: 0; outline: 0; background: transparent;
+    font: inherit;
+    font-size: 14px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #2a1a1a;
+  }
+  .thought input::placeholder { color: var(--placeholder); opacity: 1; }
+
+  .wordmark {
+    margin-top: 94px;
+    width: min(862px, 86vw);
+    height: auto;
+    display: block;
+    fill: var(--fg);
+  }
+  .wordmark text {
+    font-family: "gear-wide", "Gear Wide", "Krona One", sans-serif;
+    font-weight: 700;
+    font-style: normal;
+  }
+
+  .tagline {
+    margin-top: 28px;
+    font-size: 11px;
+    letter-spacing: .06em;
+    text-align: center;
+  }
+
+  @media (max-width: 760px) {
+    nav a, nav button, nav label { top: 28px; }
+    .nav-profile { left: 20px; }
+    .nav-shuffle { left: 100px; }
+    .nav-about   { right: 20px; top: 64px; }
+    .mode        { right: 20px; }
+    main { padding-top: 120px; }
+    .orb { width: 240px; height: 240px; }
+    .thought { margin-top: 56px; width: min(312px, 86vw); }
+    .wordmark { margin-top: 64px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-profile" href="#profile">Profile</a>
+  <button class="nav-shuffle" id="shuffle" type="button">Shuffle</button>
+
+  <label class="mode">
+    <span>Dark mode</span>
+    <input type="checkbox" id="mode" checked aria-label="Dark mode">
+    <span class="switch" aria-hidden="true"></span>
+  </label>
+  <a class="nav-about" href="#about">About Mawazo</a>
+</nav>
+
+<main>
+  <div class="orb" id="orb" aria-hidden="true"></div>
+
+  <form class="thought" id="thought">
+    <input type="text" id="idea" placeholder="What are you thinking?" aria-label="What are you thinking?">
+  </form>
+
+  <h1 style="margin:0">
+    <svg class="wordmark" viewBox="0 0 862 88" role="img" aria-label="Mawazo">
+      <text x="0" y="88" font-size="122" textLength="862" lengthAdjust="spacingAndGlyphs">MAWAZO</text>
+    </svg>
+  </h1>
+  <p class="tagline">To alleviate creative blocks</p>
+</main>
+
+<script>
+  const body = document.body;
+  const mode = document.getElementById('mode');
+  mode.addEventListener('change', () => body.classList.toggle('light', !mode.checked));
+
+  document.getElementById('thought').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = document.getElementById('idea').value.trim();
+    if (v) sessionStorage.setItem('mawazo-idea', v);
+    location.href = 'board.html';
+  });
+
+  const palettes = [
+    ['#E96467', '#CCE018'],
+    ['#7b5cff', '#2ee6c4'],
+    ['#ff8a3d', '#e83d84'],
+    ['#4aa8ff', '#d4f23a'],
+    ['#ff5c8a', '#ffd23f']
+  ];
+  let i = 0;
+  document.getElementById('shuffle').addEventListener('click', () => {
+    i = (i + 1) % palettes.length;
+    body.style.setProperty('--orb-center', palettes[i][0]);
+    body.style.setProperty('--orb-edge', palettes[i][1]);
+  });
+</script>
+</body>
+</html>
