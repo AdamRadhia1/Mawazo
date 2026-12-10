@@ -173,6 +173,30 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .pic:hover .credit { opacity: 1; }
+  .pic.loaded { cursor: zoom-in; }
+  .pic.loaded:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- Lightbox ---------- */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 100;
+    display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+    padding: 24px;
+    background: rgba(10, 5, 5, .86);
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img {
+    max-width: min(92vw, 900px); max-height: 78vh;
+    border-radius: 20px; object-fit: contain; background: #fff;
+  }
+  .lightbox .cap { color: #fff; font-size: 12px; letter-spacing: .04em; text-align: center; max-width: 92vw; }
+  .lightbox .src { color: #fff; font-size: 11px; letter-spacing: .04em; opacity: .7; }
+  .lightbox .src:hover { opacity: 1; }
+  .lightbox .close {
+    position: absolute; top: 18px; right: 22px;
+    width: 40px; height: 40px; border-radius: 50%;
+    border: 0; background: #fff; color: #1a0f0f; font: inherit; font-size: 20px; line-height: 40px;
+    cursor: pointer;
+  }
   .pic:not(.loaded)::after {
     content: "";
     position: absolute; inset: 0;
@@ -227,6 +251,13 @@
   <div class="notes" id="notes"></div>
 </section>
 
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image preview">
+  <button class="close" id="lbClose" type="button" aria-label="Close">&times;</button>
+  <img id="lbImg" alt="">
+  <div class="cap" id="lbCap"></div>
+  <a class="src" id="lbSrc" target="_blank" rel="noopener noreferrer" hidden>View original source &#8599;</a>
+</div>
+
 <script>
   const body = document.body;
   const mode = document.getElementById('mode');
@@ -259,6 +290,28 @@
   const idea = sessionStorage.getItem('mawazo-idea');
   if (idea) { addNote(idea); sessionStorage.removeItem('mawazo-idea'); }
 
+  // ---------- Lightbox ----------
+  const lb = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lbImg');
+  const lbCap = document.getElementById('lbCap');
+  const lbSrc = document.getElementById('lbSrc');
+  let lastFocus = null;
+  function openLightbox({ src, alt, href, credit }) {
+    lastFocus = document.activeElement;
+    lbImg.src = src; lbImg.alt = alt || '';
+    lbCap.textContent = credit || alt || '';
+    if (href) { lbSrc.href = href; lbSrc.hidden = false; } else { lbSrc.hidden = true; }
+    lb.classList.add('open');
+    document.getElementById('lbClose').focus();
+  }
+  function closeLightbox() {
+    lb.classList.remove('open');
+    lbImg.removeAttribute('src');
+    if (lastFocus) lastFocus.focus();
+  }
+  lb.addEventListener('click', e => { if (e.target === lb || e.target.id === 'lbClose') closeLightbox(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && lb.classList.contains('open')) closeLightbox(); });
+
   // ---------- Inspiration cards ----------
   // addCard shows an image with a shimmer until it loads, plus an optional credit link.
   function addCard({ src, alt, href, credit }, retry) {
@@ -274,12 +327,18 @@
     img.src = src;
     wrap.appendChild(img);
     if (credit) {
-      const c = document.createElement(href ? 'a' : 'span');
+      const c = document.createElement('span');
       c.className = 'credit';
       c.textContent = credit;
-      if (href) { c.href = href; c.target = '_blank'; c.rel = 'noopener noreferrer'; }
       wrap.appendChild(c);
     }
+    // Clicking opens a lightbox on this page; the source link is only offered inside it.
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'button');
+    wrap.setAttribute('aria-label', 'View larger: ' + (alt || credit || 'image'));
+    const open = () => { if (wrap.classList.contains('loaded')) openLightbox({ src, alt, href, credit }); };
+    wrap.addEventListener('click', open);
+    wrap.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
     notes.appendChild(wrap);
   }
 
