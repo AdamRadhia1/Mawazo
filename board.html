@@ -343,15 +343,29 @@
 
   // Real images from Unsplash, Openverse, the Met and the Art Institute via our own /api/search
   // function (keys stay on the server).
+  function setStatus(msg) {
+    let el = document.getElementById('status');
+    if (!msg) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('p');
+      el.id = 'status';
+      el.style.cssText = 'grid-column:1/-1;font-size:12px;letter-spacing:.04em;opacity:.7';
+      notes.appendChild(el);
+    }
+    el.textContent = msg;
+  }
   async function loadImages(q) {
+    setStatus('Finding images…');
     try {
       const r = await fetch('/api/search?q=' + encodeURIComponent(q));
-      if (!r.ok) return;
+      if (!r.ok) throw new Error('search returned ' + r.status);
       const d = await r.json();
-      (d.items || []).forEach(it => addCard({
-        src: it.img, alt: it.alt, href: it.url, credit: it.credit
-      }));
-    } catch (e) { /* skip quietly */ }
+      if (!(d.items || []).length) { setStatus('No images found. Try different words.'); return; }
+      setStatus('');
+      d.items.forEach(it => addCard({ src: it.img, alt: it.alt, href: it.url, credit: it.credit }));
+    } catch (e) {
+      setStatus("Couldn't load images (" + e.message + ').');
+    }
   }
 
   if (idea) loadImages(idea);
