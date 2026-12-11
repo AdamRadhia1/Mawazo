@@ -1,6 +1,6 @@
 // Local dev server: serves the static pages and runs /api/* functions, like Vercel does.
 // Usage:  node dev-server.js        (then open http://localhost:3000)
-// Optional: UNSPLASH_KEY=your_key node dev-server.js   to include Unsplash locally.
+// Optional: UNSPLASH_KEY=... PINTEREST_KEY=... node dev-server.js   to include Unsplash locally.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

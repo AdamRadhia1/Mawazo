@@ -1,6 +1,7 @@
 // Vercel serverless function: searches real, human-made images from several free sources
 // and returns one merged, interleaved list. Keys come from environment variables (set in Vercel).
-//   UNSPLASH_KEY  (optional: Unsplash is skipped if it is not set)
+//   UNSPLASH_KEY    (optional: Unsplash is skipped if it is not set)
+//   PINTEREST_KEY   (optional: Pinterest API v5 access token; skipped if it is not set)
 // Openverse, the Met Museum and the Art Institute of Chicago need no key.
 
 const TIMEOUT_MS = 6000;
@@ -27,6 +28,24 @@ async function unsplash(q) {
     url: p.links.html + '?utm_source=mawazo&utm_medium=referral',
     credit: 'Unsplash · ' + p.user.name
   }));
+}
+
+async function pinterest(q) {
+  const key = process.env.PINTEREST_KEY;
+  if (!key) return [];
+  const d = await getJSON(
+    'https://api.pinterest.com/v5/search/partner/pins?country_code=US&limit=10&query=' + encodeURIComponent(q),
+    { Authorization: 'Bearer ' + key });
+  return (d.items || []).map(p => {
+    const im = p.media && p.media.images;
+    const src = im && ((im['600x'] || im['400x300'] || im['150x150'] || {}).url);
+    return src && {
+      img: src,
+      alt: p.title || p.description || q,
+      url: p.link || ('https://www.pinterest.com/pin/' + p.id + '/'),
+      credit: 'Pinterest' + (p.title ? ' · ' + p.title : '')
+    };
+  }).filter(Boolean);
 }
 
 async function openverse(q) {
@@ -69,7 +88,7 @@ module.exports = async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 80);
   if (!q) return res.status(400).json({ error: 'Missing q' });
 
-  const sources = [unsplash, openverse, artic, met];
+  const sources = [unsplash, pinterest, openverse, artic, met];
   const settled = await Promise.allSettled(sources.map(fn => fn(q)));
   const lists = settled.map(s => (s.status === 'fulfilled' ? s.value : []));
 
