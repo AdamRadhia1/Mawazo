@@ -314,7 +314,7 @@
 
   // ---------- Inspiration cards ----------
   // addCard shows an image with a shimmer until it loads, plus an optional credit link.
-  function addCard({ src, alt, href, credit }, retry) {
+  function addCard({ src, alt, href, credit }) {
     const wrap = document.createElement('div');
     wrap.className = 'pic';
     const img = new Image();
@@ -322,7 +322,6 @@
     img.onload = () => wrap.classList.add('loaded');
     img.onerror = () => {
       wrap.remove();
-      if (retry) setTimeout(() => addCard(retry(), null), 1500);
     };
     img.src = src;
     wrap.appendChild(img);
@@ -342,51 +341,20 @@
     notes.appendChild(wrap);
   }
 
-  // 1) Generated images (Pollinations: free, no key).
-  const styles = [
-    'moodboard inspiration, soft natural light',
-    'bold abstract art, vivid colors',
-    'dreamy watercolor painting'
-  ];
-  function genCard(prompt, seed) {
-    return {
-      src: 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
-           '?width=640&height=640&nologo=true&seed=' + seed,
-      alt: prompt, credit: 'Generated'
-    };
-  }
-
-  // 2) Fine art from the Art Institute of Chicago (free, no key).
-  async function loadArt(q) {
+  // Real images from Unsplash, Openverse, the Met and the Art Institute via our own /api/search
+  // function (keys stay on the server).
+  async function loadImages(q) {
     try {
-      const r = await fetch('https://api.artic.edu/api/v1/artworks/search?limit=8&fields=id,title,artist_title,image_id&q=' + encodeURIComponent(q));
-      const d = await r.json();
-      (d.data || []).filter(a => a.image_id).slice(0, 3).forEach(a => addCard({
-        src: 'https://www.artic.edu/iiif/2/' + a.image_id + '/full/600,/0/default.jpg',
-        alt: a.title,
-        href: 'https://www.artic.edu/artworks/' + a.id,
-        credit: a.title + (a.artist_title ? ' · ' + a.artist_title : '')
-      }));
-    } catch (e) { /* skip quietly */ }
-  }
-
-  // 3) Tumblr posts via our own /api/tumblr function (the key stays on the server).
-  async function loadTumblr(q) {
-    try {
-      const r = await fetch('/api/tumblr?q=' + encodeURIComponent(q));
+      const r = await fetch('/api/search?q=' + encodeURIComponent(q));
       if (!r.ok) return;
       const d = await r.json();
       (d.items || []).forEach(it => addCard({
-        src: it.img, alt: 'Tumblr post by ' + it.blog, href: it.url, credit: 'Tumblr · ' + it.blog
+        src: it.img, alt: it.alt, href: it.url, credit: it.credit
       }));
     } catch (e) { /* skip quietly */ }
   }
 
-  if (idea) {
-    styles.forEach((st, k) => addCard(genCard(idea + ', ' + st, k + 1), () => genCard(idea + ', ' + st, k + 101)));
-    loadArt(idea);
-    loadTumblr(idea);
-  }
+  if (idea) loadImages(idea);
 </script>
 </body>
 </html>
