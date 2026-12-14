@@ -221,6 +221,16 @@
     max-width: min(420px, 86vw);
   }
 
+  .scan-status .chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 12px; }
+  .scan-status .lead { opacity: .6; }
+  .chip, .forget {
+    background: none; border: 0; padding: 0; cursor: pointer;
+    color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit;
+  }
+  .chip { text-decoration: underline; text-underline-offset: 3px; }
+  .chip:hover, .forget:hover { opacity: .65; }
+  .forget { opacity: .45; }
+
   .tagline {
     margin-top: 28px;
     font-size: 11px;
@@ -284,6 +294,7 @@
   <p class="tagline">To alleviate creative blocks</p>
 </main>
 
+<script src="taste.js"></script>
 <script>
   const body = document.body;
   const mode = document.getElementById('mode');
@@ -310,12 +321,45 @@
     'red','orange','yellow','green','blue','purple','pink','brown','monochrome','earth tones','vibrant colors','muted colors','gold','silver',
     'music','dance','books','coffee','plants','jewelry','furniture','car','bicycle','boat','train','bridge','garden','kitchen','bedroom','cafe','market','museum','temple','ruins','lighthouse','space','planets','stars','moon','galaxy','windows','doors','stairs','shadows','mirrors','hands','eyes','crowd','children','elderly person'];
   const scanBtn = document.getElementById('scan'), scanFile = document.getElementById('scanFile'), scanStatus = document.getElementById('scanStatus');
+  // Idle line under the box: this device's taste (learned from past scans) and what's popular with everyone.
+  function chipRow(label, terms) {
+    const row = document.createElement('div');
+    row.className = 'chips';
+    const lead = document.createElement('span');
+    lead.className = 'lead'; lead.textContent = label;
+    row.appendChild(lead);
+    terms.forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = t;
+      b.addEventListener('click', () => { document.getElementById('idea').value = t; document.getElementById('thought').requestSubmit(); });
+      row.appendChild(b);
+    });
+    return row;
+  }
+  async function renderTaste() {
+    const mine = Mawazo.topTaste(4);
+    const trending = (await Mawazo.trending(4)).filter(t => !mine.includes(t));
+    if (scanFile.disabled || scanBtn.disabled || scanStatus.dataset.busy) return;
+    scanStatus.textContent = '';
+    if (mine.length) {
+      const row = chipRow('Your taste', mine);
+      const f = document.createElement('button');
+      f.type = 'button'; f.className = 'forget'; f.textContent = 'forget';
+      f.title = 'Forget what this device has learned';
+      f.addEventListener('click', () => { Mawazo.forget(); renderTaste(); });
+      row.appendChild(f);
+      scanStatus.appendChild(row);
+    }
+    if (trending.length) scanStatus.appendChild(chipRow('Trending', trending));
+  }
+  renderTaste();
   scanBtn.addEventListener('click', () => scanFile.click());
   scanFile.addEventListener('change', async () => {
     const file = scanFile.files[0];
     scanFile.value = '';
     if (!file || submitting) return;
     scanBtn.disabled = true;
+    scanStatus.dataset.busy = '1';
     scanStatus.textContent = 'Loading the scanner… the first time takes a minute. Your image stays on your device.';
     try {
       const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
@@ -325,13 +369,14 @@
       const out = await clip(url, LABELS);
       URL.revokeObjectURL(url);
       const words = out.slice(0, 3).map(o => o.label);
+      Mawazo.recordScan(words); // the site learns from this scan (keywords only, never the image)
       scanStatus.textContent = 'Found: ' + words.join(', ');
       document.getElementById('idea').value = words.join(' ');
       document.getElementById('thought').requestSubmit();
     } catch (e) {
       console.error(e);
       scanStatus.textContent = "Couldn't scan that image. Try a different one, or type your idea.";
-    } finally { scanBtn.disabled = false; }
+    } finally { scanBtn.disabled = false; delete scanStatus.dataset.busy; }
   });
 
   const palettes = [

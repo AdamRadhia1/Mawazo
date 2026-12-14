@@ -273,6 +273,7 @@
   <a class="src" id="lbSrc" target="_blank" rel="noopener noreferrer" hidden>View original source &#8599;</a>
 </div>
 
+<script src="taste.js"></script>
 <script>
   const body = document.body;
   const mode = document.getElementById('mode');
@@ -482,17 +483,34 @@
 
   // ---- Infinite feed ----
   // Searches the full phrase first. When every source runs dry, it searches each word on its own for more.
-  const feed = { queries: [], qi: 0, page: {}, done: {}, seen: new Set(), loading: false, ended: false, count: 0 };
+  const feed = { queries: [], taste: [], round: 0, ti: 0, qi: 0, page: {}, done: {}, seen: new Set(), loading: false, ended: false, count: 0 };
   function startFeed(raw) {
     const q = cleanQuery(raw) || raw;
     const words = [...new Set(q.toLowerCase().split(' ').filter(w => w.length > 3))];
     feed.queries = words.length > 1 ? [q, ...words] : [q];
+    // What this device has learned from past scans: roughly every third round pulls from those keywords instead.
+    const lower = q.toLowerCase();
+    feed.taste = (window.Mawazo ? Mawazo.topTaste(3) : []).filter(t => !lower.includes(t) && !feed.queries.includes(t));
   }
   async function nextBatch() {
-    while (feed.qi < feed.queries.length) {
-      const q = feed.queries[feed.qi];
+    while (true) {
+      let q = null, fromTaste = false;
+      if (feed.taste.length && ++feed.round % 3 === 0) {
+        for (let k = 0; k < feed.taste.length; k++) {
+          const t = feed.taste[(feed.ti + k) % feed.taste.length];
+          if (SOURCES.some(fn => !feed.done[t + '|' + fn.name])) { q = t; feed.ti += k + 1; fromTaste = true; break; }
+        }
+      }
+      if (!q) {
+        if (feed.qi >= feed.queries.length) {
+          // main search is exhausted: fall through to any taste keywords that still have results
+          q = feed.taste.find(t => SOURCES.some(fn => !feed.done[t + '|' + fn.name]));
+          if (!q) return null; // everything exhausted
+          fromTaste = true;
+        } else q = feed.queries[feed.qi];
+      }
       const active = SOURCES.filter(fn => !feed.done[q + '|' + fn.name]);
-      if (!active.length) { feed.qi++; continue; }
+      if (!active.length) { if (!fromTaste) feed.qi++; continue; }
       const results = await Promise.allSettled(active.map(async fn => {
         const k = q + '|' + fn.name, p = (feed.page[k] || 0) + 1;
         const r = await fn(q, p);
@@ -511,7 +529,6 @@
       }
       if (items.length) return items;
     }
-    return null; // everything exhausted
   }
 
   const status = document.createElement('p');
