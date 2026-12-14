@@ -19,14 +19,14 @@
     ['#9a8686', '#fff6f0'], ['#E96467', '#482b2b'], ['#CCE018', '#5a3f3f'], ['#f1c9c4', '#E96467']
   ];
   function tile(title, i) {
-    var p = PALETTES[i % PALETTES.length], h = 600; // square, because the board grid crops cards to squares
+    var p = PALETTES[i % PALETTES.length], h = 780; // portrait like the 244 x 317 cards, so nothing is cropped
     var n = parseInt(p[0].slice(1), 16), lum = ((n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114) / 255;
     var ink = lum > .55 ? '#1a0f0f' : '#fff6f0'; // text colour that stays readable on the tile's edge colour
     var words = title.toUpperCase().split(' '), lines = [], cur = '';
     words.forEach(function (w) { if ((cur + ' ' + w).trim().length > 14) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); });
     if (cur) lines.push(cur);
     var text = lines.map(function (l, k) {
-      return '<text x="40" y="' + (h - 60 - (lines.length - 1 - k) * 44) + '" font-family="monospace" font-weight="700" font-size="36" fill="' + ink + '">' + l.replace(/&/g, '&amp;') + '</text>';
+      return '<text x="40" y="' + (h - 80 - (lines.length - 1 - k) * 44) + '" font-family="monospace" font-weight="700" font-size="36" fill="' + ink + '">' + l.replace(/&/g, '&amp;') + '</text>';
     }).join('');
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="' + h + '" viewBox="0 0 600 ' + h + '">' +
       '<defs><radialGradient id="g" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="' + p[1] + '"/><stop offset="1" stop-color="' + p[0] + '"/></radialGradient></defs>' +

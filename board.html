@@ -120,32 +120,11 @@
     min-height: 600px;
     background: #fff;
     border-radius: 40px;
-    padding: 32px 18px 32px;
+    padding: 20px 28px 32px;
     color: #1a0f0f;
   }
 
-  .add {
-    width: 46px; height: 46px;
-    border-radius: 50%;
-    border: 0;
-    background: var(--accent);
-    cursor: pointer;
-    position: relative;
-    transition: transform .15s;
-  }
-  .add:hover { transform: scale(1.08); }
-  .add::before, .add::after {
-    content: "";
-    position: absolute;
-    top: 50%; left: 50%;
-    background: #fff;
-    border-radius: 2px;
-    transform: translate(-50%, -50%);
-  }
-  .add::before { width: 24px; height: 8px; }
-  .add::after  { width: 8px;  height: 24px; }
-
-  .boards { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; font-size: 11px; letter-spacing: .04em; }
+  .boards { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; font-size: 11px; letter-spacing: .04em; }
   .boards:empty { display: none; }
   .boards button {
     font: inherit; letter-spacing: inherit; text-transform: inherit; color: #1a0f0f;
@@ -155,14 +134,15 @@
   .boards button[aria-pressed="true"] { border-color: var(--accent); }
   .boards .label { align-self: center; opacity: .6; }
   .notes {
-    margin-top: 28px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, 244px);
+    justify-content: space-between;
+    gap: 25px 16px;
   }
   .note {
-    min-height: 140px;
-    border-radius: 20px;
+    height: 317px;
+    border-radius: 0;
+    overflow: auto;
     padding: 16px;
     background: #fbe9ee;
     font-size: 13px;
@@ -174,10 +154,10 @@
 
   .pic {
     position: relative;
-    aspect-ratio: 1;
-    border-radius: 20px;
+    height: 317px;
+    border-radius: 0;
     overflow: hidden;
-    background: #fbe9ee;
+    background: #d9d9d9;
   }
   .pic img {
     width: 100%; height: 100%; object-fit: cover; display: block;
@@ -229,9 +209,9 @@
 
 
   /* ---------- Lens: part of the page. The picked image sits big on the left, similar ideas fill a grid beside it ---------- */
-  .lens { display: none; gap: 20px; align-items: flex-start; margin-top: 28px; }
+  .lens { display: none; gap: clamp(20px, 5vw, 74px); align-items: flex-start; margin-bottom: 25px; }
   .lens.open { display: flex; }
-  .lens-main { flex: 0 1 auto; min-width: 0; max-width: 50%; }
+  .lens-main { flex: 0 1 auto; min-width: 0; max-width: 598px; }
   .lens-stage { position: relative; line-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; overflow: hidden; background: #d9d9d9; border: 1px solid #fff; }
   .lens-stage img { display: block; width: auto; height: auto; max-width: 100%; max-height: 621px; -webkit-user-drag: none; }
   .lens-box {
@@ -250,18 +230,21 @@
     animation: lens-sweep 1.1s ease-in-out infinite alternate;
   }
   @keyframes lens-sweep { from { top: 6px; } to { top: calc(100% - 9px); } }
-  /* The "+" in the picture's top-right corner: will save an idea to a profile later. For now it only reacts to a press. */
-  .lens-plus {
-    position: absolute; top: 14px; right: 33px; z-index: 2;
+  /* The "+" on the lens picture and on every feed card: will save an idea to a profile later. For now it only reacts to a press. */
+  .plus-btn {
+    position: absolute; z-index: 2;
     width: 33px; height: 32.2254px; padding: 0; border: 0; background: none; cursor: pointer;
     font-family: inherit; font-weight: 700; font-size: 40px; line-height: 32px; color: #fff; text-align: center;
   }
-  .lens-plus img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .lens-plus span { position: relative; display: block; line-height: 32px; margin-top: -1px; }
-  .lens-plus { transition: transform .12s ease, filter .12s ease; }
-  .lens-plus:hover { filter: brightness(1.08); }
-  .lens-plus:active { transform: scale(.82); filter: brightness(.92); } /* press effect only: saving ideas to a profile comes later */
-  .lens-plus:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
+  .plus-btn img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .plus-btn span { position: relative; display: block; line-height: 32px; margin-top: -1px; }
+  .lens-stage .plus-btn { top: 14px; right: 33px; }
+  .pic .plus-btn { top: 8px; right: 8px; }
+  .pic .plus-btn img { opacity: 1; transition: none; object-fit: fill; }
+  .plus-btn { transition: transform .12s ease, filter .12s ease; }
+  .plus-btn:hover { filter: brightness(1.08); }
+  .plus-btn:active { transform: scale(.82); filter: brightness(.92); } /* press effect only: saving ideas to a profile comes later */
+  .plus-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
   .lens-close {
     position: absolute; top: 12px; left: 12px; z-index: 2;
     width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(26,15,15,.7); color: #fff;
@@ -271,9 +254,10 @@
   .lens-status { font-size: 11px; letter-spacing: .04em; line-height: 1.5; margin-top: 10px; min-height: 17px; color: #1a0f0f; opacity: .65; }
   .lens-results {
     flex: 1 1 0; min-width: 0;
-    display: grid; grid-template-columns: repeat(2, minmax(0, 244px)); grid-auto-rows: 317px; gap: 16px;
-    max-height: min(80vh, 650px); overflow-y: auto; align-content: start;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 244px)); grid-auto-rows: 317px; gap: 25px clamp(16px, 3vw, 45px);
+    max-height: 659px; overflow-y: auto; align-content: start; scrollbar-width: none; /* two rows of cards, the rest scrolls */
   }
+  .lens-results::-webkit-scrollbar { display: none; }
   .lens-results:empty { display: none; }
   .lens-res { position: relative; padding: 0; border: 1px solid #fff; border-radius: 0; overflow: hidden; height: 100%; background: #d9d9d9; cursor: zoom-in; }
   .lens-res img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -295,6 +279,7 @@
     .panel { border-radius: 28px; }
     .lens.open { flex-direction: column; }
     .lens-main { max-width: 100%; }
+    .notes { justify-content: center; }
     .lens-results { width: 100%; grid-auto-rows: 220px; max-height: 60vh; }
     .site-privacy { left: 20px; bottom: 24px; }
   }
@@ -329,7 +314,6 @@
 </nav>
 
 <section class="panel" aria-label="Ideas board">
-  <button class="add" id="add" type="button" aria-label="Add an idea"></button>
   <div class="boards" id="boards" aria-label="Pinterest boards"></div>
   <section class="lens" id="lens" aria-label="Similar ideas to part of an image">
     <div class="lens-main">
@@ -340,7 +324,7 @@
           <i class="nw" data-h="nw"></i><i class="ne" data-h="ne"></i><i class="sw" data-h="sw"></i><i class="se" data-h="se"></i>
         </div>
         <button class="lens-close" id="lensClose" type="button" aria-label="Close">&times;</button>
-        <button class="lens-plus" id="lensPlus" type="button" aria-label="Save this idea">
+        <button class="plus-btn" id="lensPlus" type="button" aria-label="Save this idea">
           <img src="assets/lens-plus.svg" alt="" width="33" height="32"><span aria-hidden="true">+</span>
         </button>
       </div>
@@ -381,7 +365,6 @@
     notes.appendChild(n);
     n.focus();
   }
-  document.getElementById('add').addEventListener('click', () => addNote());
 
   document.getElementById('reshuffle').addEventListener('click', () => {
     const items = [...notes.children];
@@ -432,6 +415,12 @@
     };
     img.src = src;
     wrap.appendChild(img);
+    // "+" will save this idea to a profile later; for now it only reacts to a press (and doesn't open the picture).
+    const plus = document.createElement('button');
+    plus.type = 'button'; plus.className = 'plus-btn'; plus.setAttribute('aria-label', 'Save this idea');
+    plus.innerHTML = '<img src="assets/lens-plus.svg" alt="" width="33" height="32"><span aria-hidden="true">+</span>';
+    plus.addEventListener('click', e => e.stopPropagation());
+    wrap.appendChild(plus);
     if (credit) {
       const c = document.createElement('span');
       c.className = 'credit';
@@ -444,7 +433,7 @@
     wrap.setAttribute('aria-label', 'View larger: ' + (alt || credit || 'image'));
     const open = () => { if (wrap.classList.contains('loaded')) openLightbox({ src, alt, href, credit }); };
     wrap.addEventListener('click', open);
-    wrap.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    wrap.addEventListener('keydown', e => { if (e.target === wrap && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } });
     notes.appendChild(wrap);
   }
 
