@@ -238,7 +238,7 @@
   }
   .plus-btn img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .plus-btn span { position: relative; display: block; line-height: 32px; margin-top: -1px; }
-  .lens-stage .plus-btn { top: 14px; right: 33px; }
+  .lens-stage .plus-btn { top: 14px; right: 33px; color: rgba(255,255,255,.48); } /* the picked image's "+" is the softer, translucent one in the design */
   .pic .plus-btn { top: 8px; right: 8px; }
   .pic .plus-btn img { opacity: 1; transition: none; object-fit: fill; }
   .plus-btn { transition: transform .12s ease, filter .12s ease; }
@@ -325,7 +325,7 @@
         </div>
         <button class="lens-close" id="lensClose" type="button" aria-label="Close">&times;</button>
         <button class="plus-btn" id="lensPlus" type="button" aria-label="Save this idea">
-          <img src="assets/lens-plus.svg" alt="" width="33" height="32"><span aria-hidden="true">+</span>
+          <img src="assets/lens-plus-selected.svg" alt="" width="33" height="32"><span aria-hidden="true">+</span>
         </button>
       </div>
       <p class="lens-status" id="lensStatus" role="status" aria-live="polite"></p>
