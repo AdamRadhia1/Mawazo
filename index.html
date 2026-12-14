@@ -79,7 +79,6 @@
   .nav-profile { left: 34px; }
   .nav-shuffle { left: 160px; }
   .nav-about   { right: 40px; }
-  .nav-privacy { left: 34px; top: auto; bottom: 36px; }
   .mode {
     right: 201px;
     display: flex; align-items: center; gap: 12px;
@@ -186,6 +185,42 @@
     font-style: normal;
   }
 
+  .site-privacy {
+    position: absolute;
+    left: 34px; bottom: 36px;
+    color: inherit;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .site-privacy:hover { opacity: .65; }
+
+  /* "+" scan button, to the right of the thought box */
+  .thought { position: relative; }
+  .scan {
+    position: absolute;
+    left: calc(100% + 12px); top: 0;
+    width: 62px; height: 62px;
+    border: 0; border-radius: 16px;
+    background: var(--input-bg);
+    cursor: pointer;
+  }
+  .scan::before, .scan::after {
+    content: ""; position: absolute; top: 50%; left: 50%;
+    background: #2a1a1a; border-radius: 2px;
+    transform: translate(-50%, -50%);
+  }
+  .scan::before { width: 22px; height: 6px; }
+  .scan::after  { width: 6px; height: 22px; }
+  .scan:hover { opacity: .8; }
+  .scan:disabled { opacity: .5; cursor: progress; }
+  .scan-status {
+    height: 0; margin: 0; position: relative; top: 14px;
+    font-size: 10px; letter-spacing: .06em; text-align: center;
+    max-width: min(420px, 86vw);
+  }
+
   .tagline {
     margin-top: 28px;
     font-size: 11px;
@@ -198,11 +233,13 @@
     .nav-profile { left: 20px; }
     .nav-shuffle { left: 100px; }
     .nav-about   { right: 20px; top: 64px; }
-    .nav-privacy { left: 20px; bottom: 24px; top: auto; }
+    .site-privacy { left: 20px; bottom: 24px; }
     .mode        { right: 20px; }
     main { padding-top: 120px; }
     .orb { width: 240px; height: 240px; }
     .thought { margin-top: 56px; width: min(312px, 86vw); }
+    .scan { left: auto; right: 0; top: calc(100% + 10px); width: 44px; height: 44px; }
+    .scan-status { top: 64px; }
     .wordmark { margin-top: 64px; }
   }
 </style>
@@ -219,8 +256,10 @@
     <span class="switch" aria-hidden="true"></span>
   </label>
   <a class="nav-about" href="#about">About Mawazo</a>
-  <a class="nav-privacy" href="privacy.html">Privacy Policy</a>
 </nav>
+
+<a class="site-privacy" href="privacy.html">Privacy Policy</a>
+
 
 <main>
   <div class="orb" id="orb" aria-hidden="true">
@@ -232,7 +271,10 @@
 
   <form class="thought" id="thought">
     <input type="text" id="idea" placeholder="What are you thinking?" aria-label="What are you thinking?">
+    <button class="scan" id="scan" type="button" aria-label="Scan an image to find similar ideas" title="Scan an image to find similar ideas"></button>
+    <input type="file" id="scanFile" accept="image/*" hidden>
   </form>
+  <p class="scan-status" id="scanStatus" role="status" aria-live="polite"></p>
 
   <h1 style="margin:0">
     <svg class="wordmark" viewBox="0 0 862 88" role="img" aria-label="Mawazo">
@@ -259,6 +301,38 @@
     setTimeout(() => { location.href = 'board.html'; }, 2000);
   });
   let submitting = false;
+
+  // ---- "+" scan: describe an uploaded image in keywords, entirely in the browser (nothing is uploaded) ----
+  const LABELS = ['portrait','landscape','street photography','architecture','interior design','fashion','food','flowers','botanical','animals','ocean','mountains','forest','desert','city at night','sunset','sky and clouds','snow','rain','water reflection',
+    'vintage','retro','futuristic','minimalist','maximalist','cottagecore','dark academia','grunge','y2k','brutalist','art deco','art nouveau','bauhaus','baroque','surreal','abstract','psychedelic','gothic','boho','scandinavian','japanese','mid-century modern','cyberpunk','vaporwave','noir',
+    'film grain','polaroid','black and white','long exposure','macro','double exposure','neon lights','soft focus','high contrast','pastel','warm light','golden hour','moody','dreamy','nostalgic','cozy','serene','dramatic','playful','melancholy','energetic','elegant','raw','whimsical',
+    'oil painting','watercolor','ink drawing','pencil sketch','collage','digital art','illustration','sculpture','ceramics','textile','embroidery','woodcut print','poster design','typography','graffiti','mural','photograph','pattern','geometric shapes','texture',
+    'red','orange','yellow','green','blue','purple','pink','brown','monochrome','earth tones','vibrant colors','muted colors','gold','silver',
+    'music','dance','books','coffee','plants','jewelry','furniture','car','bicycle','boat','train','bridge','garden','kitchen','bedroom','cafe','market','museum','temple','ruins','lighthouse','space','planets','stars','moon','galaxy','windows','doors','stairs','shadows','mirrors','hands','eyes','crowd','children','elderly person'];
+  const scanBtn = document.getElementById('scan'), scanFile = document.getElementById('scanFile'), scanStatus = document.getElementById('scanStatus');
+  scanBtn.addEventListener('click', () => scanFile.click());
+  scanFile.addEventListener('change', async () => {
+    const file = scanFile.files[0];
+    scanFile.value = '';
+    if (!file || submitting) return;
+    scanBtn.disabled = true;
+    scanStatus.textContent = 'Loading the scanner… the first time takes a minute. Your image stays on your device.';
+    try {
+      const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
+      const clip = await pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32');
+      scanStatus.textContent = 'Looking at your image…';
+      const url = URL.createObjectURL(file);
+      const out = await clip(url, LABELS);
+      URL.revokeObjectURL(url);
+      const words = out.slice(0, 3).map(o => o.label);
+      scanStatus.textContent = 'Found: ' + words.join(', ');
+      document.getElementById('idea').value = words.join(' ');
+      document.getElementById('thought').requestSubmit();
+    } catch (e) {
+      console.error(e);
+      scanStatus.textContent = "Couldn't scan that image. Try a different one, or type your idea.";
+    } finally { scanBtn.disabled = false; }
+  });
 
   const palettes = [
     ['#E96467', '#CCE018'],

@@ -42,7 +42,8 @@
     background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%) fixed;
     display: flex;
     flex-direction: column;
-    padding: 0 20px 24px;
+    padding: 0 20px 96px;
+    position: relative;
   }
 
   /* ---------- Header ---------- */
@@ -53,6 +54,17 @@
     height: auto;
   }
   .logo text { font-family: "gear-wide", "Gear Wide", "Krona One", sans-serif; font-weight: 700; font-style: normal; }
+
+  .site-privacy {
+    position: absolute;
+    left: 34px; bottom: 36px;
+    color: inherit;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .site-privacy:hover { opacity: .65; }
 
   /* ---------- Nav ---------- */
   nav {
@@ -215,6 +227,7 @@
     .mode { right: auto; left: 10px; top: 36px; }
     .nav-about { right: 10px; top: 36px; }
     .panel { border-radius: 28px; }
+    .site-privacy { left: 20px; bottom: 24px; }
   }
 </style>
 </head>
@@ -250,6 +263,8 @@
   <button class="add" id="add" type="button" aria-label="Add an idea"></button>
   <div class="notes" id="notes"></div>
 </section>
+
+<a class="site-privacy" href="privacy.html">Privacy Policy</a>
 
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image preview">
   <button class="close" id="lbClose" type="button" aria-label="Close">&times;</button>

@@ -46,7 +46,20 @@
     background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%) fixed;
     transition: color .3s;
     overflow-x: hidden;
+    position: relative;
+    padding-bottom: 70px;
   }
+
+  .site-privacy {
+    position: absolute;
+    left: 34px; bottom: 36px;
+    color: inherit;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .site-privacy:hover { opacity: .65; }
 
   /* ---------- Top bar: title on the left, nav on the right ---------- */
   header {
@@ -131,6 +144,7 @@
     h1 { font-size: 30px; }
     nav { gap: 22px; flex-wrap: wrap; }
     main { padding: 0 16px; }
+    .site-privacy { left: 16px; bottom: 24px; }
     .panel h2 { font-size: 24px; }
   }
 </style>
@@ -185,6 +199,8 @@
     <p>If this policy changes, we will update the date above. Questions? Email adamradhia1@gmail.com.</p>
   </article>
 </main>
+
+<a class="site-privacy" href="privacy.html">Privacy Policy</a>
 
 <script>
   const mode = document.getElementById('mode');
