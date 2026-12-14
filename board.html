@@ -357,126 +357,162 @@
   }
 
   // ---- Image sources, all called straight from the browser so this works on GitHub Pages ----
-  // Optional: paste an Unsplash *Access Key* (not the secret key) to include Unsplash. It is visible in
-  // the page source, which is normal for Unsplash client keys. Never put a secret token here.
-  // Optional keys (free): leave empty to skip a source. Both are visible in the page source, which is fine for these.
+  // Optional keys (free): leave empty to skip a source. They are visible in the page source, which is fine for these.
   const PIXABAY_KEY = '';  // pixabay.com/api/docs
   const PEXELS_KEY = '';   // pexels.com/api
-  const UNSPLASH_KEY ='khnEq5ljNIkYhMcTNAoCmUz0oLnntge-DzDja0LsFcA';
+  // Unsplash Access Key (not the secret key). Demo keys allow about 50 requests an hour.
+  const UNSPLASH_KEY = 'khnEq5ljNIkYhMcTNAoCmUz0oLnntge-DzDja0LsFcA';
 
+  const PER = 20; // images asked of each source per page
   async function getJSON(url, headers) {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 7000);
+    const t = setTimeout(() => ctrl.abort(), 8000);
     try {
       const r = await fetch(url, { headers, signal: ctrl.signal });
       if (!r.ok) throw new Error(String(r.status));
       return await r.json();
     } finally { clearTimeout(t); }
   }
-  async function unsplash(q) {
+  // Every source is fn(query, page) -> items. Page starts at 1. Returning [] means "no more".
+  async function unsplash(q, p) {
     if (!UNSPLASH_KEY) return [];
-    const d = await getJSON('https://api.unsplash.com/search/photos?per_page=10&content_filter=high&query=' + encodeURIComponent(q),
+    const d = await getJSON('https://api.unsplash.com/search/photos?per_page=' + PER + '&page=' + p + '&content_filter=high&query=' + encodeURIComponent(q),
       { Authorization: 'Client-ID ' + UNSPLASH_KEY, 'Accept-Version': 'v1' });
-    return (d.results || []).map(p => ({ img: p.urls.small, alt: p.alt_description || p.description || q,
-      url: p.links.html + '?utm_source=mawazo&utm_medium=referral', credit: 'Unsplash · ' + p.user.name }));
+    return (d.results || []).map(x => ({ img: x.urls.small, alt: x.alt_description || x.description || q,
+      url: x.links.html + '?utm_source=mawazo&utm_medium=referral', credit: 'Unsplash · ' + x.user.name }));
   }
-  async function openverse(q) {
-    const d = await getJSON('https://api.openverse.org/v1/images/?page_size=10&mature=false&q=' + encodeURIComponent(q));
-    return (d.results || []).filter(p => p.thumbnail || p.url).map(p => ({ img: p.thumbnail || p.url, alt: p.title || q,
-      url: p.foreign_landing_url, credit: (p.source || 'Openverse') + (p.creator ? ' · ' + p.creator : '') }));
+  async function pexels(q, p) {
+    if (!PEXELS_KEY) return [];
+    const d = await getJSON('https://api.pexels.com/v1/search?per_page=' + PER + '&page=' + p + '&query=' + encodeURIComponent(q), { Authorization: PEXELS_KEY });
+    return (d.photos || []).map(x => ({ img: x.src.medium, alt: x.alt || q, url: x.url, credit: 'Pexels · ' + x.photographer }));
   }
-  async function artic(q) {
-    const d = await getJSON('https://api.artic.edu/api/v1/artworks/search?limit=10&fields=id,title,artist_title,image_id&q=' + encodeURIComponent(q));
-    return (d.data || []).filter(a => a.image_id).map(a => ({
-      img: 'https://www.artic.edu/iiif/2/' + a.image_id + '/full/600,/0/default.jpg', alt: a.title,
-      url: 'https://www.artic.edu/artworks/' + a.id, credit: a.title + (a.artist_title ? ' · ' + a.artist_title : '') }));
+  async function pixabay(q, p) {
+    if (!PIXABAY_KEY) return [];
+    const d = await getJSON('https://pixabay.com/api/?image_type=photo&safesearch=true&per_page=' + PER + '&page=' + p + '&key=' + PIXABAY_KEY + '&q=' + encodeURIComponent(q));
+    return (d.hits || []).map(x => ({ img: x.webformatURL, alt: x.tags || q, url: x.pageURL, credit: 'Pixabay · ' + x.user }));
   }
-  async function met(q) {
-    const base = 'https://collectionapi.metmuseum.org/public/collection/';
-    const s = await getJSON(base + 'v1.1/search?hasImages=true&limit=12&offset=0&q=' + encodeURIComponent(q));
-    const objs = await Promise.allSettled((s.objectIDs || []).slice(0, 12).map(id => getJSON(base + 'v1/objects/' + id)));
-    return objs.map(o => o.value).filter(o => o && o.primaryImageSmall).map(o => ({ img: o.primaryImageSmall, alt: o.title,
-      url: o.objectURL, credit: 'The Met · ' + o.title + (o.artistDisplayName ? ' · ' + o.artistDisplayName : '') }));
-  }
-  async function commons(q) {
-    const d = await getJSON('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=10&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=600&gsrsearch=' +
-      encodeURIComponent(q + ' filetype:bitmap'));
+  async function commons(q, p) {
+    const d = await getJSON('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=600' +
+      '&gsrlimit=' + PER + '&gsroffset=' + ((p - 1) * PER) + '&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap'));
     const strip = h => String(h || '').replace(/<[^>]*>/g, '').trim();
-    return Object.values((d.query && d.query.pages) || {}).map(p => {
-      const ii = p.imageinfo && p.imageinfo[0];
+    return Object.values((d.query && d.query.pages) || {}).sort((x, y) => x.index - y.index).map(x => {
+      const ii = x.imageinfo && x.imageinfo[0];
       if (!ii || !/^image\/(jpeg|png|webp)$/.test(ii.mime)) return null;
       const m = ii.extmetadata || {};
       const artist = strip(m.Artist && m.Artist.value);
-      return { img: ii.thumburl || ii.url, alt: p.title.replace(/^File:/, '').replace(/\.\w+$/, ''),
+      return { img: ii.thumburl || ii.url, alt: x.title.replace(/^File:/, '').replace(/\.\w+$/, ''),
         url: ii.descriptionurl, credit: 'Wikimedia Commons' + (artist ? ' · ' + artist.slice(0, 60) : '') };
     }).filter(Boolean);
   }
-  async function europeana(q) {
+  async function europeana(q, p) {
     // "api2demo" is Europeana's public demo key; swap in your own free key (pro.europeana.eu) before heavy use.
-    const d = await getJSON('https://api.europeana.eu/record/v2/search.json?wskey=api2demo&rows=10&media=true&thumbnail=true&query=' + encodeURIComponent(q));
-    return (d.items || []).filter(p => p.edmPreview && p.edmPreview[0]).map(p => {
-      const t = (p.title && p.title[0]) || q;
-      return { img: p.edmPreview[0], alt: t, url: p.edmIsShownAt ? p.edmIsShownAt[0] : p.guid,
-        credit: 'Europeana · ' + t.slice(0, 60) + (p.dataProvider ? ' · ' + p.dataProvider[0] : '') };
+    const d = await getJSON('https://api.europeana.eu/record/v2/search.json?wskey=api2demo&media=true&thumbnail=true&rows=' + PER +
+      '&start=' + ((p - 1) * PER + 1) + '&query=' + encodeURIComponent(q));
+    return (d.items || []).filter(x => x.edmPreview && x.edmPreview[0]).map(x => {
+      const t = (x.title && x.title[0]) || q;
+      return { img: x.edmPreview[0], alt: t, url: x.edmIsShownAt ? x.edmIsShownAt[0] : x.guid,
+        credit: 'Europeana · ' + t.slice(0, 60) + (x.dataProvider ? ' · ' + x.dataProvider[0] : '') };
     });
   }
-  async function nasa(q) {
-    const d = await getJSON('https://images-api.nasa.gov/search?media_type=image&page_size=10&q=' + encodeURIComponent(q));
+  async function openverse(q, p) {
+    const d = await getJSON('https://api.openverse.org/v1/images/?mature=false&page_size=' + PER + '&page=' + p + '&q=' + encodeURIComponent(q));
+    return (d.results || []).filter(x => x.thumbnail || x.url).map(x => ({ img: x.thumbnail || x.url, alt: x.title || q,
+      url: x.foreign_landing_url, credit: (x.source || 'Openverse') + (x.creator ? ' · ' + x.creator : '') }));
+  }
+  async function artic(q, p) {
+    const d = await getJSON('https://api.artic.edu/api/v1/artworks/search?fields=id,title,artist_title,image_id&limit=' + PER + '&page=' + p + '&q=' + encodeURIComponent(q));
+    return (d.data || []).filter(x => x.image_id).map(x => ({
+      img: 'https://www.artic.edu/iiif/2/' + x.image_id + '/full/600,/0/default.jpg', alt: x.title,
+      url: 'https://www.artic.edu/artworks/' + x.id, credit: x.title + (x.artist_title ? ' · ' + x.artist_title : '') }));
+  }
+  async function met(q, p) {
+    const base = 'https://collectionapi.metmuseum.org/public/collection/', N = 15;
+    const s = await getJSON(base + 'v1.1/search?hasImages=true&limit=' + N + '&offset=' + ((p - 1) * N) + '&q=' + encodeURIComponent(q));
+    const objs = await Promise.allSettled((s.objectIDs || []).map(id => getJSON(base + 'v1/objects/' + id)));
+    return objs.map(o => o.value).filter(o => o && o.primaryImageSmall).map(o => ({ img: o.primaryImageSmall, alt: o.title,
+      url: o.objectURL, credit: 'The Met · ' + o.title + (o.artistDisplayName ? ' · ' + o.artistDisplayName : '') }));
+  }
+  async function nasa(q, p) {
+    const d = await getJSON('https://images-api.nasa.gov/search?media_type=image&page_size=' + PER + '&page=' + p + '&q=' + encodeURIComponent(q));
     return ((d.collection && d.collection.items) || []).map(it => {
       const m = it.data && it.data[0], l = it.links && it.links[0];
       return m && l && { img: l.href, alt: m.title || q, url: 'https://images.nasa.gov/details/' + m.nasa_id,
         credit: 'NASA · ' + (m.title || '').slice(0, 60) };
     }).filter(Boolean);
   }
-  async function pixabay(q) {
-    if (!PIXABAY_KEY) return [];
-    const d = await getJSON('https://pixabay.com/api/?image_type=photo&safesearch=true&per_page=10&key=' + PIXABAY_KEY + '&q=' + encodeURIComponent(q));
-    return (d.hits || []).map(p => ({ img: p.webformatURL, alt: p.tags || q, url: p.pageURL, credit: 'Pixabay · ' + p.user }));
-  }
-  async function pexels(q) {
-    if (!PEXELS_KEY) return [];
-    const d = await getJSON('https://api.pexels.com/v1/search?per_page=10&query=' + encodeURIComponent(q), { Authorization: PEXELS_KEY });
-    return (d.photos || []).map(p => ({ img: p.src.medium, alt: p.alt || q, url: p.url, credit: 'Pexels · ' + p.photographer }));
-  }
-  // "#darkAcademia" -> "dark academia", "#lo_fi" -> "lo fi": hashtags become plain search words.
+  const SOURCES = [unsplash, pexels, pixabay, commons, europeana, openverse, artic, met, nasa];
+
+  // "#darkAcademia" -> "dark Academia", "#lo_fi" -> "lo fi": hashtags become plain search words.
   function cleanQuery(q) {
     return q.replace(/#/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
-  async function searchImages(raw) {
+
+  // ---- Infinite feed ----
+  // Searches the full phrase first. When every source runs dry, it searches each word on its own for more.
+  const feed = { queries: [], qi: 0, page: {}, done: {}, seen: new Set(), loading: false, ended: false, count: 0 };
+  function startFeed(raw) {
     const q = cleanQuery(raw) || raw;
-    const settled = await Promise.allSettled([unsplash, pexels, pixabay, commons, europeana, openverse, artic, met, nasa].map(fn => fn(q)));
-    const lists = settled.map(s => (s.status === 'fulfilled' ? s.value : []));
-    const items = [], seen = new Set();
-    for (let i = 0; items.length < 18 && lists.some(l => i < l.length); i++) {
-      for (const l of lists) { const it = l[i]; if (it && !seen.has(it.img)) { seen.add(it.img); items.push(it); } }
+    const words = [...new Set(q.toLowerCase().split(' ').filter(w => w.length > 3))];
+    feed.queries = words.length > 1 ? [q, ...words] : [q];
+  }
+  async function nextBatch() {
+    while (feed.qi < feed.queries.length) {
+      const q = feed.queries[feed.qi];
+      const active = SOURCES.filter(fn => !feed.done[q + '|' + fn.name]);
+      if (!active.length) { feed.qi++; continue; }
+      const results = await Promise.allSettled(active.map(async fn => {
+        const k = q + '|' + fn.name, p = (feed.page[k] || 0) + 1;
+        const r = await fn(q, p);
+        feed.page[k] = p;
+        if (!r.length) feed.done[k] = true;
+        return r;
+      }));
+      results.forEach((r, i) => { if (r.status === 'rejected') feed.done[q + '|' + active[i].name] = true; });
+      const lists = results.map(r => (r.status === 'fulfilled' ? r.value : []));
+      const items = [];
+      for (let i = 0; lists.some(l => i < l.length); i++) {
+        for (const l of lists) {
+          const it = l[i];
+          if (it && !feed.seen.has(it.img)) { feed.seen.add(it.img); items.push(it); }
+        }
+      }
+      if (items.length) return items;
     }
-    return items.slice(0, 18);
+    return null; // everything exhausted
   }
 
-  function setStatus(msg) {
-    let el = document.getElementById('status');
-    if (!msg) { if (el) el.remove(); return; }
-    if (!el) {
-      el = document.createElement('p');
-      el.id = 'status';
-      el.style.cssText = 'grid-column:1/-1;font-size:12px;letter-spacing:.04em;opacity:.7';
-      notes.appendChild(el);
-    }
-    el.textContent = msg;
-  }
-  async function loadImages(q) {
-    setStatus('Finding images…');
+  const status = document.createElement('p');
+  status.style.cssText = 'text-align:center;margin-top:24px;font-size:12px;letter-spacing:.04em;opacity:.7';
+  const sentinel = document.createElement('div');
+  notes.after(status, sentinel);
+  function setStatus(msg) { status.textContent = msg || ''; }
+
+  async function loadMore() {
+    if (feed.loading || feed.ended || !feed.queries.length) return;
+    feed.loading = true;
+    setStatus(feed.count ? 'Loading more…' : 'Finding images…');
     try {
-      const items = await searchImages(q);
-      if (!items.length) { setStatus('No images found. Try different words.'); return; }
+      const items = await nextBatch();
+      if (!items) {
+        feed.ended = true;
+        setStatus(feed.count ? "That's everything for this search." : 'No images found. Try different words.');
+        return;
+      }
       setStatus('');
       items.forEach(it => addCard({ src: it.img, alt: it.alt, href: it.url, credit: it.credit }));
+      feed.count += items.length;
     } catch (e) {
+      feed.ended = true;
       setStatus("Couldn't load images (" + e.message + ').');
+    } finally {
+      feed.loading = false;
     }
+    // If the page is still short, keep going until the sentinel is pushed off screen.
+    if (!feed.ended && sentinel.getBoundingClientRect().top < innerHeight + 900) setTimeout(loadMore, 0);
   }
+  new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) loadMore(); }, { rootMargin: '900px' }).observe(sentinel);
 
-  if (idea) loadImages(idea);
+  if (idea) { startFeed(idea); loadMore(); }
 </script>
 </body>
 </html>
