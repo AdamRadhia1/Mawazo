@@ -251,6 +251,8 @@
   <div class="notes" id="notes"></div>
 </section>
 
+<p style="text-align:center;margin:28px 0 40px;font-size:10px;letter-spacing:.06em;text-transform:uppercase"><a href="privacy.html" style="color:inherit;opacity:.6;text-decoration:none">Privacy Policy</a></p>
+
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image preview">
   <button class="close" id="lbClose" type="button" aria-label="Close">&times;</button>
   <img id="lbImg" alt="">
@@ -344,7 +346,9 @@
   // ---- Image sources, all called straight from the browser so this works on GitHub Pages ----
   // Optional: paste an Unsplash *Access Key* (not the secret key) to include Unsplash. It is visible in
   // the page source, which is normal for Unsplash client keys. Never put a secret token here.
-  const UNSPLASH_KEY = 'khnEq5ljNIkYhMcTNAoCmUz0oLnntge-DzDja0LsFcA';
+  // Optional: paste a Flickr API *key* (free at flickr.com/services/apps/create) to include Flickr.
+  const FLICKR_KEY = '';
+  const UNSPLASH_KEY ='khnEq5ljNIkYhMcTNAoCmUz0oLnntge-DzDja0LsFcA';
 
   async function getJSON(url, headers) {
     const ctrl = new AbortController();
@@ -380,8 +384,37 @@
     return objs.map(o => o.value).filter(o => o && o.primaryImageSmall).map(o => ({ img: o.primaryImageSmall, alt: o.title,
       url: o.objectURL, credit: 'The Met · ' + o.title + (o.artistDisplayName ? ' · ' + o.artistDisplayName : '') }));
   }
-  async function searchImages(q) {
-    const settled = await Promise.allSettled([unsplash, openverse, artic, met].map(fn => fn(q)));
+  async function commons(q) {
+    const d = await getJSON('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=10&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=600&gsrsearch=' +
+      encodeURIComponent(q + ' filetype:bitmap'));
+    const strip = h => String(h || '').replace(/<[^>]*>/g, '').trim();
+    return Object.values((d.query && d.query.pages) || {}).map(p => {
+      const ii = p.imageinfo && p.imageinfo[0];
+      if (!ii || !/^image\/(jpeg|png|webp)$/.test(ii.mime)) return null;
+      const m = ii.extmetadata || {};
+      const artist = strip(m.Artist && m.Artist.value);
+      return { img: ii.thumburl || ii.url, alt: p.title.replace(/^File:/, '').replace(/\.\w+$/, ''),
+        url: ii.descriptionurl, credit: 'Wikimedia Commons' + (artist ? ' · ' + artist.slice(0, 60) : '') };
+    }).filter(Boolean);
+  }
+  async function flickr(q) {
+    if (!FLICKR_KEY) return [];
+    // license 1-6, 9, 10 = Creative Commons / public domain
+    const d = await getJSON('https://api.flickr.com/services/rest/?method=flickr.photos.search&format=json&nojsoncallback=1' +
+      '&per_page=10&safe_search=1&media=photos&sort=relevance&license=1,2,3,4,5,6,9,10&extras=owner_name&api_key=' + FLICKR_KEY +
+      '&text=' + encodeURIComponent(q));
+    return ((d.photos && d.photos.photo) || []).map(p => ({
+      img: 'https://live.staticflickr.com/' + p.server + '/' + p.id + '_' + p.secret + '_z.jpg',
+      alt: p.title || q, url: 'https://www.flickr.com/photos/' + p.owner + '/' + p.id,
+      credit: 'Flickr · ' + (p.ownername || 'unknown') }));
+  }
+  // "#darkAcademia" -> "dark academia", "#lo_fi" -> "lo fi": hashtags become plain search words.
+  function cleanQuery(q) {
+    return q.replace(/#/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  async function searchImages(raw) {
+    const q = cleanQuery(raw) || raw;
+    const settled = await Promise.allSettled([flickr, unsplash, commons, openverse, artic, met].map(fn => fn(q)));
     const lists = settled.map(s => (s.status === 'fulfilled' ? s.value : []));
     const items = [], seen = new Set();
     for (let i = 0; items.length < 18 && lists.some(l => i < l.length); i++) {

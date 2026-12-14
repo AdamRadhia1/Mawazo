@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy · Mawazo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Intel+One+Mono:wght@700&family=Krona+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://use.typekit.net/fxi2hax.css">
+<style>
+  @font-face {
+    font-family: "Gear Wide";
+    font-weight: 700;
+    src: local("Gear Wide Bold"), local("GearWide-Bold"), local("Gear Wide"),
+         url("fonts/GearWide-Bold.woff2") format("woff2"),
+         url("fonts/GearWide-Bold.otf") format("opentype");
+  }
+  :root {
+    --bg-top: #000000;
+    --bg-bottom: #4a2c2c;
+    --fg: #ffffff;
+    --toggle-track: #593f3f;
+    --panel-top: #ffffff;
+    --panel-bottom: #482a2a;
+    --panel-fg: #000000;
+  }
+  body.light {
+    --bg-top: #fff6f0;
+    --bg-bottom: #f1c9c4;
+    --fg: #1a0f0f;
+    --toggle-track: #c9a9a6;
+    --panel-top: #ffffff;
+    --panel-bottom: #d9aaa4;
+    --panel-fg: #1a0f0f;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+
+  body {
+    min-height: 100vh;
+    font-family: "Intel One Mono", ui-monospace, Menlo, monospace;
+    font-weight: 700;
+    color: var(--fg);
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%) fixed;
+    transition: color .3s;
+    overflow-x: hidden;
+  }
+
+  /* ---------- Top bar: title on the left, nav on the right ---------- */
+  header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px 40px;
+    padding: 142px 26px 0;
+  }
+  h1 {
+    font-family: "gear-wide", "Gear Wide", "Krona One", sans-serif;
+    font-weight: 700;
+    font-size: 48px;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 52px;
+    padding-bottom: 10px;
+    font-size: 11px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  nav a, nav label {
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  nav a:hover { opacity: .65; }
+  .mode { display: flex; align-items: center; gap: 12px; }
+  .switch {
+    position: relative;
+    width: 71px; height: 23px;
+    border-radius: 12px;
+    background: var(--toggle-track);
+    transition: background .3s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 1px; left: 0;
+    width: 32px; height: 21px;
+    border-radius: 11px;
+    background: #fff;
+    transition: transform .3s;
+  }
+  body.light .switch::after { transform: translateX(39px); }
+  .mode input { position: absolute; opacity: 0; pointer-events: none; }
+  .mode input:focus-visible + .switch { outline: 2px solid var(--fg); outline-offset: 3px; }
+
+  /* ---------- Policy panel ---------- */
+  main {
+    max-width: 1298px;
+    margin: 0 0 60px 0;
+    padding: 0 26px;
+    margin-top: 34px;
+  }
+  .panel {
+    min-height: 738px;
+    padding: 24px 16px 60px;
+    border-radius: 15px;
+    background: linear-gradient(180deg, var(--panel-top) 0%, var(--panel-bottom) 100%);
+    color: var(--panel-fg);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .panel > * { max-width: 1019px; }
+  .panel h2 { font-size: 30px; line-height: 1.3; }
+  .panel h3 { font-size: 18px; line-height: 1.3; margin-top: 8px; }
+  .panel ul { list-style: none; }
+  .panel li { display: flex; gap: 1.6em; }
+  .panel li::before { content: "•"; flex: none; }
+
+  @media (max-width: 760px) {
+    header { padding: 90px 16px 0; }
+    h1 { font-size: 30px; }
+    nav { gap: 22px; flex-wrap: wrap; }
+    main { padding: 0 16px; }
+    .panel h2 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Privacy Policy</h1>
+  <nav>
+    <a href="index.html">Back</a>
+    <a href="#profile">Profile</a>
+    <label class="mode">
+      <span>Dark mode</span>
+      <input type="checkbox" id="mode" checked aria-label="Dark mode">
+      <span class="switch" aria-hidden="true"></span>
+    </label>
+    <a href="#about">About Mawazo</a>
+  </nav>
+</header>
+
+<main>
+  <article class="panel">
+    <h2>Mawazo Privacy Policy</h2>
+    <p>Effective date: December 13, 2026</p>
+    <p>Mawazo is a website that helps people work through creative blocks by storing their ideas in one place. This policy explains what we collect and how we protect it.</p>
+
+    <h3>What we collect</h3>
+    <ul>
+      <li>Account information: your name, email address, and sign-in details.</li>
+      <li>Your content: the ideas, boards, images, and notes you save to your profile.</li>
+      <li>Basic technical data: browser and device type, used only to keep the site running and secure.</li>
+    </ul>
+
+    <h3>How we use it</h3>
+    <p>We use your information only to run Mawazo: to create your account, store your ideas in your profile, and keep the site secure. Your ideas stay with you in your stored profile and are not shown to anyone else.</p>
+
+    <h3>What we don't do</h3>
+    <ul>
+      <li>We show no ads, and we never will.</li>
+      <li>We don't sell, rent, or share your information with outside parties.</li>
+      <li>We don't track you across other websites or apps.</li>
+      <li>We use only the cookies needed to keep you signed in.</li>
+    </ul>
+
+    <h3>Your choices</h3>
+    <p>You can edit or delete any idea at any time. You can also delete your account, which removes your profile and everything saved in it.</p>
+
+    <h3>Children</h3>
+    <p>Mawazo is not meant for children under 13, and we don't knowingly collect their information.</p>
+
+    <h3>Changes and contact</h3>
+    <p>If this policy changes, we will update the date above. Questions? Email adamradhia1@gmail.com.</p>
+  </article>
+</main>
+
+<script>
+  const mode = document.getElementById('mode');
+  mode.addEventListener('change', () => document.body.classList.toggle('light', !mode.checked));
+</script>
+</body>
+</html>
