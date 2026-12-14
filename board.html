@@ -145,6 +145,15 @@
   .add::before { width: 24px; height: 8px; }
   .add::after  { width: 8px;  height: 24px; }
 
+  .boards { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; font-size: 11px; letter-spacing: .04em; }
+  .boards:empty { display: none; }
+  .boards button {
+    font: inherit; letter-spacing: inherit; text-transform: inherit; color: #1a0f0f;
+    background: #f3f7c9; border: 2px solid transparent; border-radius: 999px; padding: 6px 14px; cursor: pointer;
+  }
+  .boards button:hover { opacity: .7; }
+  .boards button[aria-pressed="true"] { border-color: var(--accent); }
+  .boards .label { align-self: center; opacity: .6; }
   .notes {
     margin-top: 28px;
     display: grid;
@@ -218,6 +227,63 @@
   }
   @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
+
+  /* ---------- Lens: part of the page. The picked image sits big on the left, similar ideas fill a grid beside it ---------- */
+  .lens { display: none; gap: 20px; align-items: flex-start; margin-top: 28px; }
+  .lens.open { display: flex; }
+  .lens-main { flex: 0 1 auto; min-width: 0; max-width: 50%; }
+  .lens-stage { position: relative; line-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; overflow: hidden; background: #d9d9d9; border: 1px solid #fff; }
+  .lens-stage img { display: block; width: auto; height: auto; max-width: 100%; max-height: 621px; -webkit-user-drag: none; }
+  .lens-box {
+    position: absolute; border: 2px solid #fff; border-radius: 14px; cursor: move;
+    box-shadow: 0 0 0 9999px rgba(10,5,5,.55);
+  }
+  .lens-box:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .lens-box i { position: absolute; width: 28px; height: 28px; border: 4px solid #fff; }
+  .lens-box i.nw { top: -2px; left: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 14px; cursor: nwse-resize; }
+  .lens-box i.ne { top: -2px; right: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 14px; cursor: nesw-resize; }
+  .lens-box i.sw { bottom: -2px; left: -2px; border-right: 0; border-top: 0; border-bottom-left-radius: 14px; cursor: nesw-resize; }
+  .lens-box i.se { bottom: -2px; right: -2px; border-left: 0; border-top: 0; border-bottom-right-radius: 14px; cursor: nwse-resize; }
+  .lens-box.scanning::after {
+    content: ""; position: absolute; left: 6px; right: 6px; height: 3px; border-radius: 2px; top: 0;
+    background: var(--accent); box-shadow: 0 0 12px var(--accent);
+    animation: lens-sweep 1.1s ease-in-out infinite alternate;
+  }
+  @keyframes lens-sweep { from { top: 6px; } to { top: calc(100% - 9px); } }
+  /* The "+" in the picture's top-right corner: will save an idea to a profile later. For now it only reacts to a press. */
+  .lens-plus {
+    position: absolute; top: 14px; right: 33px; z-index: 2;
+    width: 33px; height: 32.2254px; padding: 0; border: 0; background: none; cursor: pointer;
+    font-family: inherit; font-weight: 700; font-size: 40px; line-height: 32px; color: #fff; text-align: center;
+  }
+  .lens-plus img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .lens-plus span { position: relative; display: block; line-height: 32px; margin-top: -1px; }
+  .lens-plus { transition: transform .12s ease, filter .12s ease; }
+  .lens-plus:hover { filter: brightness(1.08); }
+  .lens-plus:active { transform: scale(.82); filter: brightness(.92); } /* press effect only: saving ideas to a profile comes later */
+  .lens-plus:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
+  .lens-close {
+    position: absolute; top: 12px; left: 12px; z-index: 2;
+    width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(26,15,15,.7); color: #fff;
+    font: inherit; font-size: 18px; line-height: 30px; cursor: pointer;
+  }
+  .lens-close:hover { background: rgba(26,15,15,.9); }
+  .lens-status { font-size: 11px; letter-spacing: .04em; line-height: 1.5; margin-top: 10px; min-height: 17px; color: #1a0f0f; opacity: .65; }
+  .lens-results {
+    flex: 1 1 0; min-width: 0;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 244px)); grid-auto-rows: 317px; gap: 16px;
+    max-height: min(80vh, 650px); overflow-y: auto; align-content: start;
+  }
+  .lens-results:empty { display: none; }
+  .lens-res { position: relative; padding: 0; border: 1px solid #fff; border-radius: 0; overflow: hidden; height: 100%; background: #d9d9d9; cursor: zoom-in; }
+  .lens-res img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .lens-res:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .lens-res:not(.loaded)::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.7) 50%, transparent 70%);
+    background-size: 200% 100%; animation: shimmer 1.2s linear infinite;
+  }
+
   @media (max-width: 760px) {
     nav { height: 100px; margin-top: 40px; }
     nav a, nav button, nav label { bottom: auto; top: 0; }
@@ -227,6 +293,9 @@
     .mode { right: auto; left: 10px; top: 36px; }
     .nav-about { right: 10px; top: 36px; }
     .panel { border-radius: 28px; }
+    .lens.open { flex-direction: column; }
+    .lens-main { max-width: 100%; }
+    .lens-results { width: 100%; grid-auto-rows: 220px; max-height: 60vh; }
     .site-privacy { left: 20px; bottom: 24px; }
   }
 </style>
@@ -261,6 +330,24 @@
 
 <section class="panel" aria-label="Ideas board">
   <button class="add" id="add" type="button" aria-label="Add an idea"></button>
+  <div class="boards" id="boards" aria-label="Pinterest boards"></div>
+  <section class="lens" id="lens" aria-label="Similar ideas to part of an image">
+    <div class="lens-main">
+      <div class="lens-stage" id="lensStage">
+        <img id="lensImg" alt="" draggable="false">
+        <div class="lens-box" id="lensBox" tabindex="0" role="application"
+             aria-label="Selected area. Arrow keys move it, shift and arrow keys resize it.">
+          <i class="nw" data-h="nw"></i><i class="ne" data-h="ne"></i><i class="sw" data-h="sw"></i><i class="se" data-h="se"></i>
+        </div>
+        <button class="lens-close" id="lensClose" type="button" aria-label="Close">&times;</button>
+        <button class="lens-plus" id="lensPlus" type="button" aria-label="Save this idea">
+          <img src="assets/lens-plus.svg" alt="" width="33" height="32"><span aria-hidden="true">+</span>
+        </button>
+      </div>
+      <p class="lens-status" id="lensStatus" role="status" aria-live="polite"></p>
+    </div>
+    <div class="lens-results" id="lensResults"></div>
+  </section>
   <div class="notes" id="notes"></div>
 </section>
 
@@ -273,7 +360,10 @@
   <a class="src" id="lbSrc" target="_blank" rel="noopener noreferrer" hidden>View original source &#8599;</a>
 </div>
 
+</div>
+
 <script src="taste.js"></script>
+<script src="pinterest.js"></script>
 <script>
   const body = document.body;
   const mode = document.getElementById('mode');
@@ -311,8 +401,9 @@
   const lbImg = document.getElementById('lbImg');
   const lbCap = document.getElementById('lbCap');
   const lbSrc = document.getElementById('lbSrc');
-  let lastFocus = null;
+  let lastFocus = null, lbData = null;
   function openLightbox({ src, alt, href, credit }) {
+    lbData = { src, alt, href, credit };
     lastFocus = document.activeElement;
     lbImg.src = src; lbImg.alt = alt || '';
     lbCap.textContent = credit || alt || '';
@@ -474,7 +565,11 @@
     for (let i = 0; lists.some(l => i < l.length); i++) for (const l of lists) if (l[i]) merged.push(l[i]);
     return merged;
   }
-  const SOURCES = [mastodon, unsplash, pexels, pixabay, commons, europeana, openverse, artic, met, nasa];
+  // Pinterest: pins from your own boards that match the search (sample data until the app is approved).
+  async function pinterest(q, p) {
+    return window.MawazoPinterest ? MawazoPinterest.search(q, p) : [];
+  }
+  const SOURCES = [pinterest, mastodon, unsplash, pexels, pixabay, commons, europeana, openverse, artic, met, nasa];
 
   // "#darkAcademia" -> "dark Academia", "#lo_fi" -> "lo fi": hashtags become plain search words.
   function cleanQuery(q) {
@@ -561,6 +656,250 @@
     if (!feed.ended && sentinel.getBoundingClientRect().top < innerHeight + 900) setTimeout(loadMore, 0);
   }
   new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) loadMore(); }, { rootMargin: '900px' }).observe(sentinel);
+
+  // ---- Lens: double-click an image, drag a box over part of it, get similar ideas ----
+  // The cropped area is described in keywords by the same in-browser CLIP scanner as the landing page (it never leaves the device).
+  // Those keywords are then searched across the image sources. If the picture's host doesn't allow reading its pixels,
+  // it falls back to searching by the picture's own description.
+  const LABELS = ['portrait','landscape','street photography','architecture','interior design','fashion','food','flowers','botanical','animals','ocean','mountains','forest','desert','city at night','sunset','sky and clouds','snow','rain','water reflection',
+    'vintage','retro','futuristic','minimalist','maximalist','cottagecore','dark academia','grunge','y2k','brutalist','art deco','art nouveau','bauhaus','baroque','surreal','abstract','psychedelic','gothic','boho','scandinavian','japanese','mid-century modern','cyberpunk','vaporwave','noir',
+    'film grain','polaroid','black and white','long exposure','macro','double exposure','neon lights','soft focus','high contrast','pastel','warm light','golden hour','moody','dreamy','nostalgic','cozy','serene','dramatic','playful','melancholy','energetic','elegant','raw','whimsical',
+    'oil painting','watercolor','ink drawing','pencil sketch','collage','digital art','illustration','sculpture','ceramics','textile','embroidery','woodcut print','poster design','typography','graffiti','mural','photograph','pattern','geometric shapes','texture',
+    'red','orange','yellow','green','blue','purple','pink','brown','monochrome','earth tones','vibrant colors','muted colors','gold','silver',
+    'music','dance','books','coffee','plants','jewelry','furniture','car','bicycle','boat','train','bridge','garden','kitchen','bedroom','cafe','market','museum','temple','ruins','lighthouse','space','planets','stars','moon','galaxy','windows','doors','stairs','shadows','mirrors','hands','eyes','crowd','children','elderly person'];  // (same list as index.html)
+  const lens = document.getElementById('lens'), lensStage = document.getElementById('lensStage'),
+        lensImg = document.getElementById('lensImg'), lensBox = document.getElementById('lensBox'),
+        lensStatus = document.getElementById('lensStatus'), lensResults = document.getElementById('lensResults');
+  const LENS_MIN = 40;
+  let lensCur = null, lensR = { x: 0, y: 0, w: 0, h: 0 }, lensDims = { W: 1, H: 1 };
+  let lensDrag = null, lensTimer = null, lensRun = 0, clipP = null, clipReady = false;
+
+  function getClip() {
+    if (!clipP) clipP = import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3')
+      .then(m => m.pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32'))
+      .then(c => { clipReady = true; return c; })
+      .catch(e => { clipP = null; throw e; });
+    return clipP;
+  }
+
+  function lensPaint() {
+    const st = lensBox.style;
+    st.left = lensR.x + 'px'; st.top = lensR.y + 'px'; st.width = lensR.w + 'px'; st.height = lensR.h + 'px';
+  }
+  // Set the box from two opposite corners (in px on the displayed image), kept inside the image and above a minimum size.
+  function lensFromCorners(ax, ay, bx, by) {
+    const W = lensImg.clientWidth, H = lensImg.clientHeight;
+    let x1 = Math.max(0, Math.min(ax, bx)), x2 = Math.min(W, Math.max(ax, bx));
+    let y1 = Math.max(0, Math.min(ay, by)), y2 = Math.min(H, Math.max(ay, by));
+    if (x2 - x1 < LENS_MIN) { if (x1 + LENS_MIN <= W) x2 = x1 + LENS_MIN; else { x2 = W; x1 = W - LENS_MIN; } }
+    if (y2 - y1 < LENS_MIN) { if (y1 + LENS_MIN <= H) y2 = y1 + LENS_MIN; else { y2 = H; y1 = H - LENS_MIN; } }
+    lensR = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    lensPaint();
+  }
+  function lensPos(e) {
+    const r = lensImg.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  lensStage.addEventListener('pointerdown', e => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.target.closest && e.target.closest('button')) return; // the close and + buttons are not part of the picture
+    const p = lensPos(e), h = e.target.dataset && e.target.dataset.h, r = lensR;
+    clearTimeout(lensTimer);
+    if (h) { // resize: the opposite corner stays put
+      lensDrag = { mode: 'resize', ax: h.includes('w') ? r.x + r.w : r.x, ay: h.includes('n') ? r.y + r.h : r.y };
+    } else if (lensBox.contains(e.target)) { // move
+      lensDrag = { mode: 'move', dx: p.x - r.x, dy: p.y - r.y };
+      lensBox.focus({ preventScroll: true });
+    } else { // draw a new box
+      lensDrag = { mode: 'draw', ax: p.x, ay: p.y };
+      lensFromCorners(p.x, p.y, p.x, p.y);
+    }
+    lensStage.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  lensStage.addEventListener('pointermove', e => {
+    if (!lensDrag) return;
+    const p = lensPos(e), d = lensDrag;
+    if (d.mode === 'move') {
+      const W = lensImg.clientWidth, H = lensImg.clientHeight;
+      lensR.x = Math.max(0, Math.min(W - lensR.w, p.x - d.dx));
+      lensR.y = Math.max(0, Math.min(H - lensR.h, p.y - d.dy));
+      lensPaint();
+    } else lensFromCorners(d.ax, d.ay, p.x, p.y);
+  });
+  function lensRelease() { if (lensDrag) { lensDrag = null; lensSchedule(); } }
+  lensStage.addEventListener('pointerup', lensRelease);
+  lensStage.addEventListener('pointercancel', lensRelease);
+
+  lensBox.addEventListener('keydown', e => {
+    const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!k) return;
+    e.preventDefault();
+    const W = lensImg.clientWidth, H = lensImg.clientHeight, step = 10, r = lensR;
+    if (e.shiftKey) lensFromCorners(r.x, r.y, r.x + r.w + k[0] * step, r.y + r.h + k[1] * step);
+    else {
+      lensR.x = Math.max(0, Math.min(W - r.w, r.x + k[0] * step));
+      lensR.y = Math.max(0, Math.min(H - r.h, r.y + k[1] * step));
+      lensPaint();
+    }
+    lensSchedule();
+  });
+
+  window.addEventListener('resize', () => { // keep the box over the same part of the picture
+    if (!lens.classList.contains('open')) return;
+    const W = lensImg.clientWidth, H = lensImg.clientHeight, sx = W / lensDims.W, sy = H / lensDims.H;
+    lensR = { x: lensR.x * sx, y: lensR.y * sy, w: lensR.w * sx, h: lensR.h * sy };
+    lensDims = { W, H }; lensPaint();
+  });
+
+  function lensCrop() { // -> data URL of just the boxed area. Throws if the image isn't readable (cross-origin).
+    const nw = lensImg.naturalWidth, nh = lensImg.naturalHeight, W = lensImg.clientWidth, H = lensImg.clientHeight;
+    const sx = lensR.x / W * nw, sy = lensR.y / H * nh, sw = lensR.w / W * nw, sh = lensR.h / H * nh;
+    const k = Math.min(1, 448 / Math.max(sw, sh)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    c.getContext('2d').drawImage(lensImg, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.9);
+  }
+  function lensFallbackWords() {
+    const t = cleanQuery(((lensCur && lensCur.alt) || '').replace(/https?:\/\/\S+/g, ' ')).toLowerCase();
+    return [...new Set(t.split(' ').filter(w => w.length > 3))].slice(0, 3);
+  }
+  function lensSchedule() { clearTimeout(lensTimer); lensTimer = setTimeout(lensScan, 450); }
+
+  async function lensScan() {
+    const run = ++lensRun;
+    lensBox.classList.add('scanning');
+    let words = [], note = '';
+    try {
+      let url;
+      try { url = lensCrop(); } catch (e) { throw Object.assign(new Error('pixels'), { pixels: true }); }
+      lensStatus.textContent = clipReady ? 'Looking at this part…' : 'Loading the scanner… the first time takes a minute. The image stays on your device.';
+      const clip = await getClip();
+      if (run !== lensRun) return;
+      lensStatus.textContent = 'Looking at this part…';
+      words = (await clip(url, LABELS)).slice(0, 3).map(o => o.label);
+    } catch (e) {
+      if (run !== lensRun) return;
+      words = lensFallbackWords();
+      note = e.pixels ? " (this picture's host doesn't let Mawazo look inside it, so this uses its description)" : ' (the scanner could not load, so this uses its description)';
+    }
+    if (run !== lensRun) return;
+    if (!words.length) { lensBox.classList.remove('scanning'); lensStatus.textContent = "Couldn't work out what is in that part. Try a different area."; return; }
+    lensStatus.textContent = 'Looking for: ' + words.join(', ') + note;
+    let items = [];
+    try { items = await lensSearch(words); } catch (e) { /* handled below */ }
+    if (run !== lensRun) return;
+    lensBox.classList.remove('scanning');
+    lensResults.textContent = '';
+    items.forEach(it => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'lens-res'; b.title = it.credit || it.alt || '';
+      b.setAttribute('aria-label', 'View larger: ' + (it.alt || it.credit || 'image'));
+      const im = new Image(); im.alt = it.alt || ''; im.loading = 'lazy';
+      im.onerror = () => b.remove();
+      im.onload = () => b.classList.add('loaded');
+      im.src = it.img;
+      b.appendChild(im);
+      b.addEventListener('click', () => { closeLens(); openLightbox({ src: it.img, alt: it.alt, href: it.url, credit: it.credit }); });
+      lensResults.appendChild(b);
+    });
+    lensStatus.textContent = (items.length ? 'Similar to: ' : 'Nothing found for: ') + words.join(', ') + note;
+  }
+  async function lensSearch(words) {
+    const run = async q => {
+      const lists = (await Promise.allSettled(SOURCES.map(fn => fn(q, 1)))).map(r => r.status === 'fulfilled' ? r.value : []);
+      const seen = new Set([lensCur && lensCur.src]), out = [];
+      for (let i = 0; lists.some(l => i < l.length); i++) for (const l of lists) {
+        const it = l[i];
+        if (it && !seen.has(it.img)) { seen.add(it.img); out.push(it); }
+      }
+      return out.slice(0, 36);
+    };
+    let out = await run(words.slice(0, 2).join(' '));
+    if (out.length < 6 && words.length > 1) { // two keywords can be too narrow: also try the best one alone
+      const more = await run(words[0]), have = new Set(out.map(o => o.img));
+      out = out.concat(more.filter(o => !have.has(o.img))).slice(0, 36);
+    }
+    return out;
+  }
+
+  function lensCenter() { // box back to the middle of the picture, half its size
+    const W = lensImg.clientWidth, H = lensImg.clientHeight, w = W * 0.5, h = H * 0.5;
+    lensDims = { W, H };
+    lensFromCorners((W - w) / 2, (H - h) / 2, (W + w) / 2, (H + h) / 2);
+  }
+  function openLens(d) {
+    if (!d || !d.src) return;
+    closeLightbox();
+    lensCur = d; lensRun++;
+    lensResults.textContent = '';
+    lensStatus.textContent = 'Opening…';
+    lens.classList.add('open');
+    lens.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    lensImg.onload = () => {
+      lensCenter();
+      lensBox.focus({ preventScroll: true });
+      lensScan(); // search the starting box straight away
+    };
+    lensImg.onerror = () => {
+      if (lensImg.hasAttribute('crossorigin')) { lensImg.removeAttribute('crossorigin'); lensImg.src = d.src; } // show it even if pixels can't be read
+      else lensStatus.textContent = "Couldn't open that image.";
+    };
+    lensImg.setAttribute('crossorigin', 'anonymous');
+    lensImg.alt = d.alt || '';
+    lensImg.src = d.src;
+  }
+  function closeLens() {
+    lens.classList.remove('open');
+    lensRun++; clearTimeout(lensTimer); lensDrag = null;
+    lensBox.classList.remove('scanning');
+    lensImg.onload = lensImg.onerror = null;
+    lensImg.removeAttribute('src');
+    lensResults.textContent = '';
+  }
+  document.getElementById('lensClose').addEventListener('click', closeLens);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && lens.classList.contains('open')) closeLens(); });
+  lbImg.addEventListener('dblclick', () => openLens(lbData));
+
+  // ---- Pinterest boards: tap a board to see just its pins ----
+  const boardsEl = document.getElementById('boards');
+  function clearPics() { [...notes.querySelectorAll('.pic')].forEach(el => el.remove()); }
+  async function showBoard(btn, b) {
+    const was = btn.getAttribute('aria-pressed') === 'true';
+    boardsEl.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false'));
+    clearPics();
+    if (was) { // tapped again: back to the normal search feed
+      feed.ended = false; feed.seen.clear(); feed.count = 0; feed.qi = 0; feed.page = {}; feed.done = {};
+      if (idea || feed.queries.length) loadMore();
+      return;
+    }
+    btn.setAttribute('aria-pressed', 'true');
+    feed.ended = true; // pause the search feed while a board is open
+    setStatus('Loading board…');
+    try {
+      const cards = await MawazoPinterest.boardCards(b.id, b.name);
+      setStatus(cards.length ? '' : 'This board has no pins yet.');
+      cards.forEach(c => addCard({ src: c.img, alt: c.alt, href: c.url, credit: c.credit }));
+    } catch (e) { setStatus("Couldn't load that board (" + e.message + ').'); }
+  }
+  if (window.MawazoPinterest) {
+    MawazoPinterest.listBoards().then(list => {
+      if (!list.length) return;
+      const lab = document.createElement('span');
+      lab.className = 'label';
+      lab.textContent = 'Pinterest' + (MawazoPinterest.isSample ? ' (sample)' : '') + ':';
+      boardsEl.appendChild(lab);
+      list.forEach(b => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', 'false');
+        btn.textContent = b.name + ' · ' + b.pin_count;
+        btn.addEventListener('click', () => showBoard(btn, b));
+        boardsEl.appendChild(btn);
+      });
+    }).catch(() => { /* Pinterest not reachable: the chips just don't appear */ });
+  }
 
   if (idea) { startFeed(idea); loadMore(); }
 </script>
