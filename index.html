@@ -52,14 +52,17 @@
   }
 
   /* ---------- Nav ---------- */
+  body { position: relative; }
   nav {
     position: absolute;
     top: 0; left: 0; right: 0;
-    height: 0;
+    height: 100%;
+    pointer-events: none;
     font-size: 11px;
     letter-spacing: .04em;
   }
   nav a, nav button, nav label {
+    pointer-events: auto;
     position: absolute;
     top: 170px;
     color: inherit;
@@ -76,6 +79,7 @@
   .nav-profile { left: 34px; }
   .nav-shuffle { left: 160px; }
   .nav-about   { right: 40px; }
+  .nav-privacy { left: 34px; top: auto; bottom: 36px; }
   .mode {
     right: 201px;
     display: flex; align-items: center; gap: 12px;
@@ -182,16 +186,6 @@
     font-style: normal;
   }
 
-  .privacy-link {
-    margin-top: 40px;
-    font-size: 10px;
-    letter-spacing: .06em;
-    color: inherit;
-    opacity: .6;
-    text-decoration: none;
-  }
-  .privacy-link:hover { opacity: 1; }
-
   .tagline {
     margin-top: 28px;
     font-size: 11px;
@@ -204,6 +198,7 @@
     .nav-profile { left: 20px; }
     .nav-shuffle { left: 100px; }
     .nav-about   { right: 20px; top: 64px; }
+    .nav-privacy { left: 20px; bottom: 24px; top: auto; }
     .mode        { right: 20px; }
     main { padding-top: 120px; }
     .orb { width: 240px; height: 240px; }
@@ -224,6 +219,7 @@
     <span class="switch" aria-hidden="true"></span>
   </label>
   <a class="nav-about" href="#about">About Mawazo</a>
+  <a class="nav-privacy" href="privacy.html">Privacy Policy</a>
 </nav>
 
 <main>
@@ -244,7 +240,6 @@
     </svg>
   </h1>
   <p class="tagline">To alleviate creative blocks</p>
-  <a class="privacy-link" href="privacy.html">Privacy Policy</a>
 </main>
 
 <script>
