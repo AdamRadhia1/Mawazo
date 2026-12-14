@@ -440,7 +440,40 @@
         credit: 'NASA · ' + (m.title || '').slice(0, 60) };
     }).filter(Boolean);
   }
-  const SOURCES = [unsplash, pexels, pixabay, commons, europeana, openverse, artic, met, nasa];
+  // Mastodon: real people's own photos, found by hashtag. Keyless, public posts only.
+  // Multi-word searches become one joined tag ("dark academia" -> #darkacademia) plus the single words.
+  const MASTODON = ['mastodon.social', 'mas.to'];
+  const mastoCursor = {};
+  async function mastodon(q, p) {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const clean = t => t.replace(/[^\p{L}\p{N}_]/gu, '');
+    const tags = [...new Set([words.join(''), ...words.filter(w => w.length > 2)].map(clean).filter(Boolean))].slice(0, 4);
+    if (!tags.length) return [];
+    const strip = h => String(h || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const lists = await Promise.all(MASTODON.map(async inst => {
+      const key = inst + '|' + q;
+      if (p === 1) delete mastoCursor[key];
+      const url = 'https://' + inst + '/api/v1/timelines/tag/' + encodeURIComponent(tags[0]) + '?limit=40&only_media=true' +
+        tags.slice(1).map(t => '&any[]=' + encodeURIComponent(t)).join('') + (mastoCursor[key] ? '&max_id=' + mastoCursor[key] : '');
+      let posts;
+      try { posts = await getJSON(url); } catch (e) { return []; }
+      if (!posts.length) return [];
+      mastoCursor[key] = posts[posts.length - 1].id;
+      const out = [];
+      for (const post of posts) {
+        if (post.sensitive || post.spoiler_text || (post.account && post.account.bot)) continue;
+        const a = (post.media_attachments || []).find(m => m.type === 'image' && (m.preview_url || m.url));
+        if (!a) continue;
+        out.push({ img: a.preview_url || a.url, alt: a.description || strip(post.content).slice(0, 120) || q, url: post.url,
+          credit: 'Mastodon · @' + post.account.acct });
+      }
+      return out;
+    }));
+    const merged = [];
+    for (let i = 0; lists.some(l => i < l.length); i++) for (const l of lists) if (l[i]) merged.push(l[i]);
+    return merged;
+  }
+  const SOURCES = [mastodon, unsplash, pexels, pixabay, commons, europeana, openverse, artic, met, nasa];
 
   // "#darkAcademia" -> "dark Academia", "#lo_fi" -> "lo fi": hashtags become plain search words.
   function cleanQuery(q) {
