@@ -80,8 +80,8 @@ ipcMain.on('drop', () => {
 });
 // She greets the person every time the app opens (not when she is brought back from the menu bar).
 // Plays renderer/assets/greeting.(mp3|wav|m4a|ogg) if present.
-ipcMain.handle('greeting', () => {
-  const first = !state.greeted; state.greeted = true;
+ipcMain.handle('greeting', (_e, again) => {
+  const first = again || !state.greeted; state.greeted = true;
   const dir = path.join(__dirname, 'renderer', 'assets');
   const f = ['mp3', 'wav', 'm4a', 'ogg'].map(e => `greeting.${e}`).find(n => fs.existsSync(path.join(dir, n)));
   return { first, file: f ? `assets/${f}` : null };
@@ -92,14 +92,34 @@ ipcMain.on('open-site', (_e, query) => {
   if (query) u.searchParams.set('idea', String(query).slice(0, 200));
   shell.openExternal(u.toString());
 });
+// Open at login: a LaunchAgent, so she is in the menu bar whenever the Mac is on. On by default, off from her menu.
+const AGENT = path.join(require('os').homedir(), 'Library', 'LaunchAgents', 'com.mawazo.widget.plist');
+const xml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function loginOn() { return fs.existsSync(AGENT); }
+function setLogin(on) {
+  try {
+    if (!on) { fs.rmSync(AGENT, { force: true }); state.cfg.noLogin = true; saveCfg(); return; }
+    fs.mkdirSync(path.dirname(AGENT), { recursive: true });
+    fs.writeFileSync(AGENT, `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>com.mawazo.widget</string>
+<key>ProgramArguments</key><array><string>${xml(process.execPath)}</string><string>${xml(app.getAppPath())}</string></array>
+<key>RunAtLoad</key><true/>
+</dict></plist>
+`);
+    state.cfg.noLogin = false; saveCfg();
+  } catch {}
+}
 function buildMenu() {
   return Menu.buildFromTemplate([
     { label: 'Open Mawazo', click: showWidget },
     { label: 'Hide Mawazo', click: hideWidget },
+    { label: 'Open at login', type: 'checkbox', checked: loginOn(), click: i => setLogin(i.checked) },
     { label: 'Open the website', click: () => shell.openExternal(SITE) },
     { label: 'Ollama model', submenu: (state.models || []).map(m => ({ label: m, type: 'radio', checked: m === state.cfg.model, click: () => { state.cfg.model = m; saveCfg(); } })) },
     { type: 'separator' },
-    { label: 'Quit Mawazo', click: () => app.quit() },
+    { label: 'Turn Mawazo off (removes the menu bar icon)', click: () => app.quit() },
   ]);
 }
 ipcMain.on('menu', () => buildMenu().popup({ window: state.win }));
@@ -176,10 +196,13 @@ ipcMain.handle('mic', async () => {
 
 // ---------- app ----------
 if (!app.requestSingleInstanceLock()) app.quit();
+// Opening her again while she is already in the menu bar brings her back, with her hello.
+app.on('second-instance', () => { showWidget(); if (state.win) state.win.webContents.send('greet'); });
 app.whenReady().then(() => {
   state.cfgFile = path.join(app.getPath('userData'), 'widget.json'); loadCfg();
   if (process.platform === 'darwin' && app.dock) app.dock.hide();
   createWindow();
+  if (!state.cfg.noLogin && !loginOn()) setLogin(true);
   // She lives in the menu bar too: click her to open, right-click for the menu
   const icon = nativeImage.createFromPath(path.join(__dirname, 'renderer', 'assets', 'tray.png'));
   icon.addRepresentation({ scaleFactor: 2, buffer: fs.readFileSync(path.join(__dirname, 'renderer', 'assets', 'tray@2x.png')) });

@@ -139,8 +139,8 @@
 
   // ---------- greeting, once, on the first start after install ----------
   const GREETING = "Hi, I'm Mawazo.";
-  async function greet() {
-    const g = await window.mawazo.greeting();
+  async function greet(again) {
+    const g = await window.mawazo.greeting(again);
     if (!g.first) return;
     await new Promise(r => setTimeout(r, 1100));        // let her finish bouncing in
     setOpen(true); say(GREETING); orb.classList.add('spinning');
@@ -149,6 +149,7 @@
     else { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(GREETING); u.onend = done; speechSynthesis.speak(u); } catch { setTimeout(done, 6000); } }
   }
   greet();
+  window.mawazo.onGreet(() => greet(true));
 
   // Start listening for the wake phrase; the first time, the small speech model downloads (about 40 MB).
   window.mawazo.onProgress(n => { hint.textContent = `Learning to listen… ${n}%`; });
