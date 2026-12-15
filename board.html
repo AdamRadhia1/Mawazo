@@ -218,6 +218,49 @@
   .plus-btn:active { transform: scale(.82); filter: brightness(.92); }
   .plus-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
 
+  /* "Save to a wazo": the folder pill next to each "+", the picker, and the toast */
+  .wz-pill {
+    position: absolute; z-index: 2; top: 8px; right: 46px; height: 32px; max-width: 150px; padding: 0 12px; border: 0; border-radius: 16px;
+    background: rgba(26,15,15,.72); color: #fff; font-family: inherit; font-weight: 700; font-size: 12px; letter-spacing: 0;
+    display: none; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap;
+  }
+  .wz-pill span { overflow: hidden; text-overflow: ellipsis; }
+  .wz-pill::after { content: ""; flex: none; width: 6px; height: 6px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateY(-2px) rotate(45deg); }
+  .wz-pill:hover { background: rgba(26,15,15,.9); }
+  .pic.has-wz:hover .wz-pill, .pic.has-wz:focus-within .wz-pill, .pic.has-wz.selected .wz-pill { display: flex; }
+  .pic.selected .wz-pill { right: 71px; top: 14px; }
+  @media (hover: none) { .pic.has-wz .wz-pill { display: flex; } }
+  .wz-pop {
+    position: fixed; z-index: 90; width: 300px; max-height: 380px; display: none; flex-direction: column;
+    background: #fff; color: #111; border-radius: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.45); padding: 14px 0 8px;
+    font-family: inherit; font-weight: 700; text-transform: none; letter-spacing: 0;
+  }
+  .wz-pop.show { display: flex; }
+  .wz-pop h3 { margin: 0 0 10px; text-align: center; font-size: 15px; }
+  .wz-search { margin: 0 14px 8px; height: 36px; padding: 0 12px; border: 2px solid #4c23d2; border-radius: 18px; font: inherit; font-size: 13px; color: #111; background: #fff; }
+  .wz-list { overflow-y: auto; padding: 0 6px; flex: 1; min-height: 0; }
+  .wz-row, .wz-create {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 12px;
+    background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+  }
+  .wz-row:hover, .wz-create:hover { background: #f0f0f0; }
+  .wz-thumb { flex: none; width: 40px; height: 40px; border-radius: 8px; background: #d9d9d9 center/cover; }
+  .wz-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .wz-meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wz-meta small { font-size: 11px; opacity: .55; font-weight: 700; }
+  .wz-tick { color: #4c23d2; font-size: 16px; }
+  .wz-create { border-top: 1px solid #eee; border-radius: 0 0 12px 12px; margin-top: 6px; padding-top: 10px; }
+  .wz-create .wz-thumb { display: grid; place-items: center; font-size: 22px; background: #eee; }
+  .wz-new { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 2px solid #4c23d2; border-radius: 12px; font: inherit; font-size: 13px; color: #111; background: #fff; }
+  .wz-empty { padding: 10px 14px; font-size: 12px; opacity: .6; }
+  .wz-toast {
+    position: fixed; left: 50%; bottom: 28px; z-index: 95; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    background: #1a0f0f; color: #fff; padding: 12px 18px; border-radius: 24px; font-weight: 700; font-size: 13px;
+    border: 1px solid rgba(255,255,255,.35); transition: opacity .25s, transform .25s; white-space: nowrap;
+  }
+  .wz-toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .wz-toast a { color: var(--accent); margin-left: 8px; }
+
   @media (max-width: 760px) {
     nav { height: 100px; margin-top: 40px; }
     nav a, nav button, nav label { bottom: auto; top: 0; }
@@ -348,6 +391,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
 <script src="label-embeddings.js"></script>
 <script src="taste.js"></script>
 <script src="pinterest.js"></script>
+<script src="wazo-store.js"></script>
 <script>
   const body = document.body;
   const mode = document.getElementById('mode');
@@ -367,6 +411,96 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   const idea = sessionStorage.getItem('mawazo-idea');
   if (idea) sessionStorage.removeItem('mawazo-idea');
 
+  // ---------- Saving ideas to wazo folders ----------
+  const WZ = window.MawazoWazo;
+  const pop = document.createElement('div');
+  pop.className = 'wz-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Save to a wazo');
+  pop.innerHTML = '<h3>Save</h3><input class="wz-search" type="text" placeholder="Search" aria-label="Search wazos" autocomplete="off"><div class="wz-list"></div>';
+  document.body.appendChild(pop);
+  const toast = document.createElement('div');
+  toast.className = 'wz-toast'; toast.setAttribute('role', 'status');
+  document.body.appendChild(toast);
+  let toastT = 0, popFor = null, popAnchor = null;
+
+  function showToast(html) {
+    toast.innerHTML = html; toast.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('show'), 3200);
+  }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function refreshPill(wrap) {
+    const w = WZ.last(), pill = wrap.querySelector('.wz-pill');
+    wrap.classList.toggle('has-wz', !!w);
+    if (w) pill.firstChild.textContent = w.name;
+  }
+  function refreshPills() { document.querySelectorAll('.pic').forEach(refreshPill); }
+  function flashPlus(wrap) {
+    const sp = wrap.querySelector('.plus-btn span'); if (!sp) return;
+    sp.textContent = '\u2713'; sp.style.fontSize = '24px';
+    setTimeout(() => { sp.textContent = '+'; sp.style.fontSize = ''; }, 1300);
+  }
+  function saveTo(wrap, w) {
+    const r = WZ.add(w.id, wrap._d);
+    if (r === 'full') showToast('That wazo is full');
+    else if (r === 'error') showToast('Could not save here (browser storage is full or blocked)');
+    else {
+      flashPlus(wrap);
+      showToast((r === 'dup' ? 'Already in ' : 'Saved to ') + esc(w.name) + ' <a href="profile.html">View</a>');
+    }
+    refreshPills();
+  }
+  function quickSave(wrap) {
+    const w = WZ.last();
+    if (w) saveTo(wrap, w); else openPicker(wrap, wrap.querySelector('.plus-btn'));
+  }
+  function closePicker() { pop.classList.remove('show'); popFor = null; popAnchor = null; }
+  function renderPicker() {
+    const q = pop.querySelector('.wz-search').value.trim().toLowerCase(), listEl = pop.querySelector('.wz-list');
+    const all = WZ.list(), shown = all.filter(w => w.name.toLowerCase().includes(q));
+    listEl.innerHTML = '';
+    if (!all.length) listEl.insertAdjacentHTML('beforeend', '<div class="wz-empty">No wazos yet. Create one to start saving ideas.</div>');
+    shown.forEach(w => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'wz-row';
+      b.innerHTML = '<span class="wz-thumb"></span><span class="wz-meta"><b>' + esc(w.name) + '</b><small>' + w.count + (w.count === 1 ? ' idea' : ' ideas') + '</small></span>' + (WZ.has(w.id, popFor._d.src) ? '<span class="wz-tick">\u2713</span>' : '');
+      if (w.thumb) b.firstChild.style.backgroundImage = 'url("' + w.thumb.replace(/"/g, '%22') + '")';
+      b.addEventListener('click', () => { const t = popFor; closePicker(); saveTo(t, w); });
+      listEl.appendChild(b);
+    });
+    const c = document.createElement('button');
+    c.type = 'button'; c.className = 'wz-create';
+    c.innerHTML = '<span class="wz-thumb">+</span><span class="wz-meta"><b>Create wazo</b></span>';
+    c.addEventListener('click', () => {
+      const inp = document.createElement('input');
+      inp.className = 'wz-new'; inp.type = 'text'; inp.maxLength = 30; inp.placeholder = 'Name Wazo'; inp.setAttribute('aria-label', 'New wazo name');
+      c.replaceWith(inp); inp.focus();
+      inp.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        const name = inp.value.trim(); if (!name) return;
+        const id = WZ.create(name), t = popFor;
+        closePicker();
+        if (id < 0) { showToast('Could not create that wazo'); return; }
+        saveTo(t, { id, name });
+      });
+    });
+    listEl.appendChild(c);
+  }
+  function openPicker(wrap, anchor) {
+    popFor = wrap; popAnchor = anchor;
+    pop.querySelector('.wz-search').value = '';
+    renderPicker();
+    pop.classList.add('show');
+    const r = anchor.getBoundingClientRect(), h = pop.offsetHeight, w = pop.offsetWidth;
+    let left = Math.min(Math.max(8, r.right - w), innerWidth - w - 8);
+    let top = r.bottom + 8; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    pop.querySelector('.wz-search').focus({ preventScroll: true });
+  }
+  pop.querySelector('.wz-search').addEventListener('input', renderPicker);
+  document.addEventListener('pointerdown', e => { if (popFor && !pop.contains(e.target) && !(popAnchor && popAnchor.contains(e.target))) closePicker(); }, true);
+  document.addEventListener('keydown', e => { if (popFor && e.key === 'Escape') { e.stopImmediatePropagation(); closePicker(); } }, true);
+  addEventListener('scroll', e => { if (popFor && !pop.contains(e.target)) closePicker(); }, { passive: true, capture: true });
+  addEventListener('pageshow', refreshPills);
+
   // ---------- Inspiration cards ----------
   // makeCard builds one tile: the image (with a shimmer until it loads), a "+", and an optional credit.
   // Clicking a tile selects it: it grows in place (a "genie" expansion) and the other tiles glide out of its way.
@@ -385,12 +519,17 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     img.onerror = () => { if (sel === wrap) deselect(); wrap.remove(); };
     img.src = src;
     wrap.appendChild(img);
-    // "+" will save this idea to a profile later; for now it only reacts to a press.
+    // "+" saves the idea to a wazo (the folder pill next to it picks which one).
     const plus = document.createElement('button');
     plus.type = 'button'; plus.className = 'plus-btn'; plus.setAttribute('aria-label', 'Save this idea');
     plus.innerHTML = '<img src="' + PLUS_SVG + '" alt="" width="33" height="32"><span aria-hidden="true">+</span>';
-    plus.addEventListener('click', e => e.stopPropagation());
-    wrap.appendChild(plus);
+    plus.addEventListener('click', e => { e.stopPropagation(); quickSave(wrap); });
+    const pill = document.createElement('button');
+    pill.type = 'button'; pill.className = 'wz-pill'; pill.setAttribute('aria-label', 'Choose which wazo to save to');
+    pill.innerHTML = '<span></span>';
+    pill.addEventListener('click', e => { e.stopPropagation(); openPicker(wrap, pill); });
+    wrap.appendChild(plus); wrap.appendChild(pill);
+    refreshPill(wrap);
     if (credit) {
       const c = document.createElement('span');
       c.className = 'credit';
