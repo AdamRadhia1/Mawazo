@@ -80,6 +80,7 @@ ipcMain.on('drop', () => {
 });
 // She greets the person every time the app opens (not when she is brought back from the menu bar).
 // Plays renderer/assets/greeting.(mp3|wav|m4a|ogg) if present.
+ipcMain.handle('voice', () => state.cfg.voice || 'Samantha');
 ipcMain.handle('lang', () => state.cfg.lang === 'sw' ? 'sw' : 'en');
 ipcMain.handle('greeting', (_e, again) => {
   const first = again || !state.greeted; state.greeted = true;
@@ -119,6 +120,8 @@ function buildMenu() {
     { label: 'Listen in', submenu: [
       { label: 'English', type: 'radio', checked: state.cfg.lang !== 'sw', click: () => { state.cfg.lang = 'en'; saveCfg(); } },
       { label: 'Kiswahili', type: 'radio', checked: state.cfg.lang === 'sw', click: () => { state.cfg.lang = 'sw'; saveCfg(); } }] },
+    { label: 'Her voice', submenu: ['Samantha', 'Tessa', 'Karen', 'Moira'].map(v => ({ label: v === 'Tessa' ? 'Tessa (South African English)' : v, type: 'radio', checked: (state.cfg.voice || 'Samantha') === v,
+        click: () => { state.cfg.voice = v; saveCfg(); state.win && state.win.webContents.send('voice-changed', v); } })) },
     { label: 'Open at login', type: 'checkbox', checked: loginOn(), click: i => setLogin(i.checked) },
     { label: 'Open the website', click: () => shell.openExternal(SITE) },
     { label: 'Ollama model', submenu: (state.models || []).map(m => ({ label: m, type: 'radio', checked: m === state.cfg.model, click: () => { state.cfg.model = m; saveCfg(); } })) },

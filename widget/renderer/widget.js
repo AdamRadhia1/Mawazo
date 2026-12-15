@@ -56,11 +56,19 @@
     const m = t.toLowerCase().match(/\b(?:number |option |the )?(1|2|3|one|two|three|first|second|third)\b/);
     return m ? String(WORDS[m[1]] || m[1]) : null;
   }
+  // Which built-in voice she uses (a gentle one, not the system default, which can sound harsh). Chosen from her menu.
+  let voiceName = 'Samantha';
+  window.mawazo.voice().then(v => { voiceName = v; });
+  window.mawazo.onVoice(v => { voiceName = v; speak('Hi, this is my voice.'); });
+  function pickVoice() {
+    const vs = speechSynthesis.getVoices();
+    return vs.find(v => v.name === voiceName) || vs.find(v => v.name.startsWith(voiceName)) || vs.find(v => /^en[-_]/i.test(v.lang)) || null;
+  }
   let talking = false;      // she does not listen to herself
   function speak(text, then) {
     if (/\b(na|ya|wa|kwa|ni|je|ungependa|unataka|mimi|wewe|habari|asante)\b/i.test(text) && !/\b(the|you|and|what)\b/i.test(text)) { if (then) then(); return; }
     try {
-      speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.02; talking = true;
+      speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.0; u.pitch = 1.05; const v = pickVoice(); if (v) u.voice = v; talking = true;
       const end = () => { setTimeout(() => { talking = false; if (then) then(); }, 600); };
       u.onend = end; u.onerror = end; speechSynthesis.speak(u);
     } catch { talking = false; if (then) then(); }
@@ -176,7 +184,7 @@
     setOpen(true); say(GREETING); orb.classList.add('spinning');
     const done = () => { orb.classList.remove('spinning'); setTimeout(() => { if (!busy && !awake) { say(''); setOpen(false); } }, 4000); };
     if (g.file) { const a = new Audio(g.file); a.onended = done; a.onerror = () => { speak(GREETING); setTimeout(done, 6000); }; a.play().catch(() => { speak(GREETING); setTimeout(done, 6000); }); }
-    else { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(GREETING); u.onend = done; speechSynthesis.speak(u); } catch { setTimeout(done, 6000); } }
+    else { speak(GREETING, done); }
   }
   greet();
   window.mawazo.onGreet(() => greet(true));

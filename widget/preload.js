@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('mawazo', {
   drop: () => ipcRenderer.send('drop'),
   greeting: again => ipcRenderer.invoke('greeting', again),
   onGreet: cb => ipcRenderer.on('greet', cb),
+  voice: () => ipcRenderer.invoke('voice'),
+  onVoice: cb => ipcRenderer.on('voice-changed', (_e, v) => cb(v)),
   lang: () => ipcRenderer.invoke('lang'),
   hide: () => ipcRenderer.send('hide'),
   show: () => ipcRenderer.send('show'),
