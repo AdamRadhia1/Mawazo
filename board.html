@@ -124,15 +124,6 @@
     color: #1a0f0f;
   }
 
-  .boards { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; font-size: 11px; letter-spacing: .04em; }
-  .boards:empty { display: none; }
-  .boards button {
-    font: inherit; letter-spacing: inherit; text-transform: inherit; color: #1a0f0f;
-    background: #f3f7c9; border: 2px solid transparent; border-radius: 999px; padding: 6px 14px; cursor: pointer;
-  }
-  .boards button:hover { opacity: .7; }
-  .boards button[aria-pressed="true"] { border-color: var(--accent); }
-  .boards .label { align-self: center; opacity: .6; }
   .notes {
     display: grid;
     grid-template-columns: repeat(auto-fill, 244px);
@@ -141,19 +132,6 @@
     grid-auto-rows: 317px;
     grid-auto-flow: row dense; /* tiles fill every gap around the selected image */
   }
-  .note {
-    height: 317px;
-    border-radius: 0;
-    overflow: auto;
-    padding: 16px;
-    background: #fbe9ee;
-    font-size: 13px;
-    letter-spacing: .04em;
-    outline: 0;
-    border: 2px solid transparent;
-  }
-  .note:focus { border-color: var(--accent); }
-
   .pic {
     position: relative;
     height: 317px;
@@ -284,7 +262,6 @@
 </nav>
 
 <section class="panel" aria-label="Ideas board">
-  <div class="boards" id="boards" aria-label="Pinterest boards"></div>
   <div class="notes" id="notes"></div>
 </section>
 
@@ -377,18 +354,6 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   mode.addEventListener('change', () => body.classList.toggle('light', !mode.checked));
 
   const notes = document.getElementById('notes');
-  const tints = ['#fbe9ee', '#f3f7c9', '#e4f5ee', '#e9e6fb', '#ffeedd'];
-
-  function addNote(text = '') {
-    const n = document.createElement('div');
-    n.className = 'note';
-    n.contentEditable = 'true';
-    n.textContent = text;
-    n.style.background = tints[notes.children.length % tints.length];
-    notes.appendChild(n);
-    n.focus();
-  }
-
   document.getElementById('reshuffle').addEventListener('click', () => {
     const items = [...notes.children];
     for (let i = items.length - 1; i > 0; i--) {
@@ -398,9 +363,9 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     items.forEach(el => notes.appendChild(el));
   });
 
-  // Carry the idea typed on the landing page into the board.
+  // Carry the idea typed on the landing page into the board's search.
   const idea = sessionStorage.getItem('mawazo-idea');
-  if (idea) { addNote(idea); sessionStorage.removeItem('mawazo-idea'); }
+  if (idea) sessionStorage.removeItem('mawazo-idea');
 
   // ---------- Inspiration cards ----------
   // makeCard builds one tile: the image (with a shimmer until it loads), a "+", and an optional credit.
@@ -1017,45 +982,6 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     await go(words.slice(0, 2).join(' '));
     if (run === lens.run && found < 6 && words.length > 1) await go(words[0]); // two keywords can be too narrow
     return found;
-  }
-
-  // ---- Pinterest boards: tap a board to see just its pins ----
-  const boardsEl = document.getElementById('boards');
-  function clearPics() { sel = null; lens.on = false; lens.run++; lens.hits = []; lens.box = null; [...notes.querySelectorAll('.pic')].forEach(el => el.remove()); }
-  async function showBoard(btn, b) {
-    const was = btn.getAttribute('aria-pressed') === 'true';
-    boardsEl.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false'));
-    clearPics();
-    if (was) { // tapped again: back to the normal search feed
-      feed.ended = false; feed.seen.clear(); feed.count = 0; feed.qi = 0; feed.page = {}; feed.done = {};
-      if (idea || feed.queries.length) loadMore();
-      return;
-    }
-    btn.setAttribute('aria-pressed', 'true');
-    feed.ended = true; // pause the search feed while a board is open
-    setStatus('Loading board…');
-    try {
-      const cards = await MawazoPinterest.boardCards(b.id, b.name);
-      setStatus(cards.length ? '' : 'This board has no pins yet.');
-      cards.forEach(c => addCard({ src: c.img, alt: c.alt, href: c.url, credit: c.credit }));
-    } catch (e) { setStatus("Couldn't load that board (" + e.message + ').'); }
-  }
-  if (window.MawazoPinterest) {
-    MawazoPinterest.listBoards().then(list => {
-      if (!list.length) return;
-      const lab = document.createElement('span');
-      lab.className = 'label';
-      lab.textContent = 'Pinterest' + (MawazoPinterest.isSample ? ' (sample)' : '') + ':';
-      boardsEl.appendChild(lab);
-      list.forEach(b => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.setAttribute('aria-pressed', 'false');
-        btn.textContent = b.name + ' · ' + b.pin_count;
-        btn.addEventListener('click', () => showBoard(btn, b));
-        boardsEl.appendChild(btn);
-      });
-    }).catch(() => { /* Pinterest not reachable: the chips just don't appear */ });
   }
 
   if (idea) { startFeed(idea); loadMore(); }
