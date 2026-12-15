@@ -14,7 +14,7 @@
   #view { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
 
   .dock {
-    position: fixed; z-index: 10; width: 340px; max-width: calc(100vw - 16px); left: 0; top: 0;
+    position: fixed; z-index: 10; width: 380px; max-width: calc(100vw - 16px); left: 0; top: 0;
     font-family: "Intel One Mono", monospace; font-weight: 700; text-transform: uppercase; color: #fff;
     box-shadow: 0 8px 26px rgba(0,0,0,.4);
   }
@@ -24,6 +24,16 @@
   .bar { position: relative; display: flex; align-items: center; gap: 8px; height: 35px; padding: 0 8px 0 4px; background: #4c23d2; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
   .dock.dragging .bar { cursor: grabbing; }
   .dock[hidden] { display: none; }
+  .dock.glide { transition: left .75s cubic-bezier(.22,.9,.24,1), top .75s cubic-bezier(.22,.9,.24,1); }
+  .dock.on-profile .away { display: none; }
+  .restore { display: none; flex: none; width: 30px; height: 30px; padding: 0; border: 0; background: none; place-items: center; }
+  .restore svg { width: 20px; height: 20px; fill: #fff; pointer-events: none; }
+  .dock.mini { width: 64px; }
+  .dock.mini .bar { padding: 0 6px 0 4px; gap: 4px; }
+  .dock.mini .bar > :not(.grip):not(.restore) { display: none; }
+  .dock.mini .restore { display: grid; }
+  .dock.mini .list { display: none; }
+  .away svg { width: 14px; height: 14px; stroke: #ffffffd0; stroke-width: 2.2; fill: none; stroke-linecap: round; pointer-events: none; }
   .skip svg { display: block; width: 23px; height: 23px; fill: #fff; pointer-events: none; }
   .skip { width: 25px; }
   .grip { flex: none; width: 14px; height: 18px; opacity: .6; background: radial-gradient(circle, #fff 1.3px, transparent 1.6px) 0 0 / 7px 6px; }
@@ -62,7 +72,7 @@
   @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   .song.loading { animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .55; } }
-  @media (prefers-reduced-motion: reduce) { .song.nofind, .song.loading { animation: none; } .list { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .dock.glide { transition: none; } .song.nofind, .song.loading { animation: none; } .list { transition: none; } }
 </style>
 </head>
 <body>
@@ -77,6 +87,9 @@
     <button class="ctl stop" id="stop" type="button" aria-label="Stop"><span class="ico i-stop"><img src="assets/profile-player-icons.png" alt=""></span></button>
     <span class="now" id="now"></span>
     <button class="chev-btn" id="toggle" type="button" aria-expanded="false" aria-controls="list" aria-label="Show playlist"><i class="chev" aria-hidden="true"></i></button>
+    <button class="chev-btn away" id="min" type="button" aria-label="Minimize playlist"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7h10"/></svg></button>
+    <button class="chev-btn away" id="close" type="button" aria-label="Close playlist"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg></button>
+    <button class="restore" id="restore" type="button" aria-label="Open playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6.2l10-2v11.3"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg></button>
   </div>
   <div class="list" id="list" role="group" aria-label="Playlist songs"></div>
 </div>
@@ -86,13 +99,20 @@
   // ---------- The page inside the frame ----------
   const view = document.getElementById('view'), dock = document.getElementById('dock');
   const PAGES = ['home.html', 'board.html', 'profile.html', 'privacy.html'];
+  let page = 'home.html'; // the page showing inside the frame
   (function () {
     const h = location.hash.slice(1), p = h.split('?')[0];
     if (PAGES.includes(p)) view.src = p + (h.includes('?') ? h.slice(h.indexOf('?')) : '');
-    dock.hidden = !PAGES.includes(p) || p === 'home.html'; // the playlist stays off the main page
+    if (PAGES.includes(p)) page = p;
   })();
-  function pageShown(name, search, title) { // keep the address bar and tab title in step, and show the playlist everywhere but home
-    dock.hidden = name === 'home.html'; if (pos) place(pos.x, pos.y);
+  function pageShown(name, search, title) { // keep the address bar and tab title in step; the playlist follows the page
+    const was = onProfile; page = name; onProfile = name === 'profile.html';
+    if (onProfile) closed = false; // coming back to the profile brings the playlist back
+    updateDock();
+    if (was !== onProfile) { // leaving the profile glides it to the right-hand side; coming back glides it home
+      const target = onProfile ? (saved.profile || dflt.profile()) : (saved.side || dflt.side());
+      if (dock.hidden) place(target.x, target.y, true); else glideTo(target);
+    }
     try { history.replaceState(null, '', '#' + name + (search || '')); } catch (e) { /* ignore */ }
     document.title = title || 'Mawazo';
   }
@@ -100,12 +120,10 @@
     const d = e.data;
     if (e.source === view.contentWindow && d && d.mawazo === 1 && PAGES.includes(d.name)) pageShown(d.name, d.search, d.title);
   });
-  view.addEventListener('load', () => { // keep the address bar and tab title in step with the page inside
+  view.addEventListener('load', () => { // fallback for pages that do not report themselves
     try {
       const l = view.contentWindow.location, name = l.pathname.split('/').pop() || 'home.html';
-      history.replaceState(null, '', '#' + name + l.search);
-      document.title = view.contentDocument.title || 'Mawazo';
-      dock.hidden = name === 'home.html'; if (pos) place(pos.x, pos.y);
+      if (PAGES.includes(name) && name !== page) pageShown(name, l.search, view.contentDocument.title);
     } catch (e) { /* ignore */ }
   });
 
@@ -185,23 +203,54 @@
   }
   toggle.addEventListener('click', () => setOpen(!dock.classList.contains('open')));
 
-  // Drag the bar anywhere on screen; where it is gets remembered
+  // Where the bar sits: one spot on the profile, another off to the right side on every other page.
+  // Drag it anywhere; both spots are remembered.
   const POS = 'mawazo-dock';
-  let pos = null;
-  try { pos = JSON.parse(localStorage.getItem(POS)); } catch (e) { /* default */ }
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(POS)) || {}; } catch (e) { /* default */ }
+  if (typeof saved.x === 'number') saved = { profile: { x: saved.x, y: saved.y } }; // older format
+  let mini = !!saved.mini, onProfile = page === 'profile.html', closed = false, pos = null, glideT = 0;
+  const FULL = 380, MINI = 64, dockW = () => (mini && !onProfile) ? MINI : FULL;
+  const dflt = {
+    profile: () => ({ x: innerWidth - FULL - 36, y: 150 }),
+    side: () => ({ x: innerWidth - dockW() - 16, y: Math.round(innerHeight * .4) })
+  };
+  const persist = () => { try { localStorage.setItem(POS, JSON.stringify(Object.assign({}, saved, { mini }))); } catch (e) { /* ignore */ } };
   function place(x, y, keep) {
-    x = Math.min(Math.max(0, x), Math.max(0, innerWidth - (dock.offsetWidth || 340)));
+    x = Math.min(Math.max(0, x), Math.max(0, innerWidth - dockW()));
     y = Math.min(Math.max(0, y), Math.max(0, innerHeight - 35));
     dock.style.left = x + 'px'; dock.style.top = y + 'px'; pos = { x, y };
+    saved[onProfile ? 'profile' : 'side'] = pos;
     fit();
-    if (keep) try { localStorage.setItem(POS, JSON.stringify(pos)); } catch (e) { /* ignore */ }
+    if (keep) persist();
+  }
+  function glideTo(t) { // a smooth slide to another spot
+    dock.classList.add('glide'); place(t.x, t.y, true);
+    clearTimeout(glideT); glideT = setTimeout(() => dock.classList.remove('glide'), 850);
   }
   function fit() { // open the list upward when there is no room below
     if (!pos) return;
     dock.classList.toggle('up', pos.y + 35 + 312 > innerHeight && pos.y > innerHeight - pos.y - 35);
   }
-  if (pos && typeof pos.x === 'number') place(pos.x, pos.y);
-  else place(innerWidth - 340 - 16, Math.round(innerHeight * .36)); // starts at the right-hand side
+  // Shown on the profile (that is where it gets started). Elsewhere it only stays while music is going,
+  // and never on the home page.
+  function updateDock() {
+    const active = state !== 'stopped';
+    dock.hidden = !(page !== 'home.html' && (onProfile || (active && !closed)));
+    dock.classList.toggle('on-profile', onProfile);
+    const m = mini && !onProfile;
+    dock.classList.toggle('mini', m);
+    if (m) setOpen(false);
+  }
+  function setMini(v) { // keeps the right edge where it is
+    const right = pos.x + dockW(); mini = v; updateDock(); place(right - dockW(), pos.y, true);
+  }
+  document.getElementById('min').addEventListener('click', () => setMini(true));
+  document.getElementById('restore').addEventListener('click', () => setMini(false));
+  document.getElementById('close').addEventListener('click', () => { closed = true; stopAll(); });
+  const start = (onProfile ? saved.profile : saved.side) || (onProfile ? dflt.profile() : dflt.side());
+  place(start.x, start.y);
+  updateDock();
   addEventListener('resize', () => place(pos.x, pos.y));
 
   let drag = null;
@@ -289,7 +338,7 @@
     stopAll();
     if (strict) flash(i);
   }
-  function stopAll() { token++; audio.pause(); audio.removeAttribute('src'); cur = -1; state = 'stopped'; rows.forEach(r => r.classList.remove('playing', 'loading')); mark(-1); }
+  function stopAll() { token++; audio.pause(); audio.removeAttribute('src'); cur = -1; state = 'stopped'; rows.forEach(r => r.classList.remove('playing', 'loading')); mark(-1); updateDock(); }
   function back() {
     const f = filled(); if (!f.length) return;
     const before = f.filter(k => k < cur);
