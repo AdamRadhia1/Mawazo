@@ -187,8 +187,22 @@ async function askSwahili(text) {
   } catch (e) { swHistory.pop(); return { error: `Something went wrong talking to Ollama (${e.message}).` }; }
 }
 
+// Questions about who she is are answered here, so she always says her name (the small model forgets it about one time in four).
+const IDENTITY = /^\s*(?:hey,?\s+|hi,?\s+|so,?\s+)?(?:who\s+(?:are|r)\s+(?:you|u)(?:\s+(?:exactly|again))?|what(?:'s|\s+is)\s+your\s+name|what\s+are\s+you(?:\s+called)?|tell\s+me\s+(?:about|who)\s+(?:yourself|you\s+are)|introduce\s+yourself|can\s+you\s+introduce\s+yourself|who\s+am\s+i\s+talking\s+to)[\s?.!]*$/i;
+const IDENTITY_LINES = [
+  "I'm Mawazo, a creative assistant for people who feel stuck. Mawazo is Swahili for thoughts and ideas. What are you working on?",
+  "My name is Mawazo. I help people find ideas when they're stuck: one question back, then three directions. What's on your mind?",
+  "I'm Mawazo, a small helper for creative blocks that lives on your computer. What are you trying to make?",
+];
+let idCount = 0;
 ipcMain.handle('ask', async (_e, text) => {
   if (isSwahili(text)) return askSwahili(text);
+  if (IDENTITY.test(text)) {
+    const reply = IDENTITY_LINES[idCount++ % IDENTITY_LINES.length];
+    history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
+    state.lastLang = 'en';
+    return { reply, search: '', options: false };
+  }
   state.lastLang = 'en';
   let model;
   try { model = await pickModel(); }
@@ -199,7 +213,7 @@ ipcMain.handle('ask', async (_e, text) => {
   const native = /^mawazo/.test(model);
   try {
     const body = native
-      ? { model, stream: false, keep_alive: '30m', messages: history.slice(-8), options: { temperature: 0.7, num_predict: 220 } }
+      ? { model, stream: false, keep_alive: '30m', messages: [{ role: 'system', content: 'You are Mawazo, a small creative assistant on the person\'s own computer. Mawazo is Swahili for thoughts and ideas. When someone is stuck, ask one short question, then offer exactly three numbered directions.' }, ...history.slice(-8)], options: { temperature: 0.7, num_predict: 220 } }
       : { model, stream: false, format: 'json', keep_alive: '30m', messages: [{ role: 'system', content: SYSTEM }, ...history.slice(-8)], options: { temperature: 0.8 } };
     const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(`ollama ${r.status}`);
