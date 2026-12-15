@@ -80,6 +80,7 @@ ipcMain.on('drop', () => {
 });
 // She greets the person every time the app opens (not when she is brought back from the menu bar).
 // Plays renderer/assets/greeting.(mp3|wav|m4a|ogg) if present.
+ipcMain.handle('lang', () => state.cfg.lang === 'sw' ? 'sw' : 'en');
 ipcMain.handle('greeting', (_e, again) => {
   const first = again || !state.greeted; state.greeted = true;
   const dir = path.join(__dirname, 'renderer', 'assets');
@@ -115,6 +116,9 @@ function buildMenu() {
   return Menu.buildFromTemplate([
     { label: 'Open Mawazo', click: showWidget },
     { label: 'Hide Mawazo', click: hideWidget },
+    { label: 'Listen in', submenu: [
+      { label: 'English', type: 'radio', checked: state.cfg.lang !== 'sw', click: () => { state.cfg.lang = 'en'; saveCfg(); } },
+      { label: 'Kiswahili', type: 'radio', checked: state.cfg.lang === 'sw', click: () => { state.cfg.lang = 'sw'; saveCfg(); } }] },
     { label: 'Open at login', type: 'checkbox', checked: loginOn(), click: i => setLogin(i.checked) },
     { label: 'Open the website', click: () => shell.openExternal(SITE) },
     { label: 'Ollama model', submenu: (state.models || []).map(m => ({ label: m, type: 'radio', checked: m === state.cfg.model, click: () => { state.cfg.model = m; saveCfg(); } })) },
@@ -142,24 +146,70 @@ async function pickModel() {
   for (const p of prefer) { const m = names.find(n => n.startsWith(p)); if (m) return m; }
   return names.find(n => !n.startsWith('deepseek-r1')) || names[0];   // reasoning models answer slowly
 }
+
+// ---------- Swahili: Mawazo's own small model writes poor Swahili, so Swahili messages go to llama3.2 ----------
+const SW_SYSTEM = `You are Mawazo, a small creative assistant that lives on the person's own computer. "Mawazo" is Swahili for thoughts and ideas.
+The person is writing in Swahili. ALWAYS answer in simple, correct Swahili.
+When someone is stuck: ask ONE short question, then give exactly three numbered directions (1, 2, 3), one short line each. Nothing else.
+When they reply with a number, answer with one line only: "Search:" followed by 3 to 5 English words for an image search.
+If they greet you or ask who you are, say you are Mawazo, a small creative assistant who helps when someone is stuck, in one or two Swahili sentences, then ask what they are working on.`;
+const SW_SHOTS = [
+  ['Nataka kubuni bango la usiku wa muziki wa jazz.', 'Unataka bango lihisi kama klabu ya zamani au sherehe ya usiku?\n1. Mwanga wa dhahabu na wachezaji wakicheza gizani.\n2. Picha za zamani nyeusi na nyeupe na herufi kubwa za mkono.\n3. Maumbo ya rangi kali yanayopiga kama ngoma.'],
+  ['2', 'Search: vintage jazz poster black white'],
+  ['Wewe ni nani?', 'Mimi ni Mawazo, msaidizi mdogo wa ubunifu. Nakusaidia unapokwama kupata wazo jipya. Unafanya nini leo?'],
+  ['Habari! Unafanya nini?', 'Nzuri sana! Mimi ni Mawazo. Nakusaidia kupata mawazo mapya unapokwama, kwa swali moja na mielekeo mitatu. Unatengeneza nini leo?'],
+  ['Asante', 'Karibu sana. Ungependa kuendelea na wazo hili au tuanze jipya?'],
+];
+const SW_WORDS = /\b(habari|mambo|poa|nataka|ninataka|nisaidie|tafadhali|asante|karibu|sijui|kubuni|wazo|mawazo|wewe|mimi|nini|vipi|gani|sana|lakini|kuhusu|leo|jina|langu|yako|unafanya|ninafanya|nina|nipe|naomba|rafiki|nzuri|ndiyo|hapana|bango|nembo|wimbo|picha|rangi)\b/gi;
+function isSwahili(text) {
+  const hits = (String(text).match(SW_WORDS) || []).length;
+  return hits >= 2 || (hits >= 1 && String(text).trim().split(/\s+/).length <= 3) || (/^[123]$/.test(String(text).trim()) && state.lastLang === 'sw');
+}
+const swHistory = [];
+async function askSwahili(text) {
+  const r0 = await fetch(`${OLLAMA}/api/tags`); const names = ((await r0.json()).models || []).map(m => m.name);
+  const model = names.find(n => n.startsWith('llama3.2'));
+  if (!model) return { error: 'For Swahili I use Llama 3.2. In Terminal run: ollama pull llama3.2' };
+  swHistory.push({ role: 'user', content: text });
+  const shots = SW_SHOTS.flatMap(([u, a]) => [{ role: 'user', content: u }, { role: 'assistant', content: a }]);
+  try {
+    const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model, stream: false, keep_alive: '30m', messages: [{ role: 'system', content: SW_SYSTEM }, ...shots, ...swHistory.slice(-6)], options: { temperature: 0.6, num_predict: 220 } }) });
+    if (!r.ok) throw new Error(`ollama ${r.status}`);
+    const raw = String((await r.json()).message.content || '').trim();
+    swHistory.push({ role: 'assistant', content: raw }); state.lastLang = 'sw';
+    const s = raw.match(/^\s*search:\s*(.+)$/im);
+    if (s) return { reply: '', search: s[1].trim().replace(/[.\s]+$/, ''), searchOnly: true };
+    return { reply: raw, search: '', options: (raw.match(/^\s*\d\.\s+.+$/gm) || []).length >= 2 };
+  } catch (e) { swHistory.pop(); return { error: `Something went wrong talking to Ollama (${e.message}).` }; }
+}
+
 ipcMain.handle('ask', async (_e, text) => {
+  if (isSwahili(text)) return askSwahili(text);
+  state.lastLang = 'en';
   let model;
   try { model = await pickModel(); }
   catch (e) { return { error: e.message === 'no-models' ? 'Ollama has no models yet. In Terminal run: ollama pull llama3.2' : "I can't reach Ollama. Open the Ollama app, then ask me again." }; }
   history.push({ role: 'user', content: text });
+  // Mawazo's own trained model answers in plain text: a question and three numbered directions, then, once
+  // one is picked, "Search: <words>". Any other model is asked for JSON instead.
+  const native = /^mawazo/.test(model);
   try {
-    const r = await fetch(`${OLLAMA}/api/chat`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model, stream: false, format: 'json', keep_alive: '30m',
-        messages: [{ role: 'system', content: SYSTEM }, ...history.slice(-8)], options: { temperature: 0.8 } }),
-    });
+    const body = native
+      ? { model, stream: false, keep_alive: '30m', messages: history.slice(-8), options: { temperature: 0.7, num_predict: 220 } }
+      : { model, stream: false, format: 'json', keep_alive: '30m', messages: [{ role: 'system', content: SYSTEM }, ...history.slice(-8)], options: { temperature: 0.8 } };
+    const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(`ollama ${r.status}`);
     const j = await r.json();
-    let out; try { out = JSON.parse(j.message.content); } catch { out = { reply: String(j.message.content || '').trim(), search: '' }; }
-    const reply = String(out.reply || '').trim() || "I'm here. Tell me what you're working on.";
-    const search = String(out.search || '').trim();
-    history.push({ role: 'assistant', content: reply });
-    return { reply, search };
+    const raw = String(j.message.content || '').trim();
+    history.push({ role: 'assistant', content: raw });
+    if (native) {
+      const s = raw.match(/^\s*search:\s*(.+)$/im);
+      if (s) return { reply: '', search: s[1].trim().replace(/[.\s]+$/, ''), searchOnly: true };
+      return { reply: raw || "I'm here. Tell me what you're working on.", search: '', options: (raw.match(/^\s*\d\.\s+.+$/gm) || []).length >= 2 };
+    }
+    let out; try { out = JSON.parse(raw); } catch { out = { reply: raw, search: '' }; }
+    return { reply: String(out.reply || '').trim() || "I'm here. Tell me what you're working on.", search: String(out.search || '').trim() };
   } catch (e) { history.pop(); return { error: `Something went wrong talking to Ollama (${e.message}).` }; }
 });
 
@@ -169,7 +219,7 @@ async function loadAsr(send) {
   if (!state.asrLoading) state.asrLoading = (async () => {
     const { pipeline, env } = await import('@huggingface/transformers');
     env.cacheDir = path.join(app.getPath('userData'), 'models');
-    const a = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en', {
+    const a = await pipeline('automatic-speech-recognition', 'Xenova/whisper-base', {
       dtype: 'q8', progress_callback: p => { if (p.status === 'progress' && send) send(Math.round(p.progress || 0)); } });
     state.asr = a; return a;
   })().catch(e => { state.asrLoading = null; throw e; });
@@ -182,7 +232,7 @@ ipcMain.handle('transcribe', async (_e, buf) => {
   try {
     const a = await loadAsr();
     const audio = new Float32Array(buf.buffer ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf);
-    const out = await a(audio, { chunk_length_s: 20 });
+    const out = await a(audio, { chunk_length_s: 20, task: 'transcribe', language: state.cfg.lang === 'sw' ? 'swahili' : 'english' });
     return String(out.text || '').trim();
   } catch { return ''; }
 });

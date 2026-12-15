@@ -37,9 +37,33 @@
   orb.addEventListener('contextmenu', e => { e.preventDefault(); window.mawazo.menu(); });
 
   // ---------- asking ----------
-  function say(text) { reply.textContent = text; reply.hidden = !text; fit(); }
-  function speak(text) {
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.02; speechSynthesis.speak(u); } catch {}
+  const WORDS = { one: 1, first: 1, two: 2, second: 2, three: 3, third: 3 };
+  let hasOptions = false;
+  // A reply with numbered directions shows each one as a button; picking one asks Mawazo for its search words.
+  function say(text, options) {
+    reply.textContent = ''; hasOptions = false;
+    const lines = String(text || '').split('\n');
+    for (const l of lines) {
+      const m = options && l.match(/^\s*(\d)\.\s+(.*)$/);
+      if (m) { hasOptions = true; const b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = `${m[1]}. ${m[2]}`; b.addEventListener('click', () => { fromVoice = false; ask(m[1]); }); reply.appendChild(b); }
+      else if (l.trim()) { const p = document.createElement('p'); p.textContent = l; reply.appendChild(p); }
+    }
+    reply.hidden = !text; fit();
+  }
+  // "two", "number 2", "the second one" pick a direction by voice
+  function pickFromSpeech(t) {
+    if (!hasOptions) return null;
+    const m = t.toLowerCase().match(/\b(?:number |option |the )?(1|2|3|one|two|three|first|second|third)\b/);
+    return m ? String(WORDS[m[1]] || m[1]) : null;
+  }
+  let talking = false;      // she does not listen to herself
+  function speak(text, then) {
+    if (/\b(na|ya|wa|kwa|ni|je|ungependa|unataka|mimi|wewe|habari|asante)\b/i.test(text) && !/\b(the|you|and|what)\b/i.test(text)) { if (then) then(); return; }
+    try {
+      speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.02; talking = true;
+      const end = () => { setTimeout(() => { talking = false; if (then) then(); }, 600); };
+      u.onend = end; u.onerror = end; speechSynthesis.speak(u);
+    } catch { talking = false; if (then) then(); }
   }
   async function ask(text) {
     if (!text || busy) return;
@@ -48,10 +72,16 @@
     const r = await window.mawazo.ask(text);
     orb.classList.remove('spinning'); busy = false; hint.textContent = '';
     if (r.error) { say(r.error); return; }
-    say(r.reply); lastSearch = r.search || text;
+    if (r.searchOnly) {            // she picked search words: take the person to the website
+      lastSearch = r.search; say(`Looking for “${r.search}”…`); if (fromVoice) speak(`Let me find ${r.search}.`);
+      fromVoice = false; idea.value = ''; setTimeout(() => window.mawazo.openSite(r.search), 1200); return;
+    }
+    say(r.reply, r.options); lastSearch = r.search || text;
     if (r.search) { actions.hidden = false; fit(); }
-    if (fromVoice) speak(r.reply);
-    fromVoice = false; idea.value = '';
+    // after she reads the directions aloud, keep listening so the person can just say "two"
+    if (fromVoice) speak(r.reply.replace(/^\s*\d\.\s+/gm, 'Option $&'), r.options ? () => { if (listening) { fromVoice = true; wake(); } } : null);
+    else fromVoice = false; idea.value = '';
+    if (!r.options) { /* keep what they typed for follow-ups */ }
   }
   form.addEventListener('submit', e => { e.preventDefault(); fromVoice = false; ask(idea.value.trim()); });
   $('see').addEventListener('click', () => window.mawazo.openSite(lastSearch));
@@ -85,14 +115,14 @@
     clearTimeout(wakeTimer); wakeTimer = setTimeout(() => { endAwake(); }, 9000);
   }
   async function heard(samples) {
-    if (busy) return;
+    if (busy || talking) return;
     const text = await window.mawazo.transcribe(samples);
     if (!text || /^\[.*\]$|^\(.*\)$/.test(text)) return;       // Whisper writes [BLANK_AUDIO] for silence
     if (!awake) {
       const rest = afterWake(text);
       if (rest === null) return;
       wake(); if (rest.length > 3) { endAwake(); fromVoice = true; ask(rest); }
-    } else { endAwake(); fromVoice = true; ask(text); }
+    } else { endAwake(); fromVoice = true; ask(pickFromSpeech(text) || text); }
   }
   function flush() {
     const n = buf.reduce((s, b) => s + b.length, 0); buf = [];
@@ -125,7 +155,7 @@
         for (let i = 0; i < m; i++) r[i] = x[Math.floor(i * ratio)];
         buf.push(r);
         const total = buf.reduce((s2, b) => s2 + b.length, 0);
-        if (quietFor > 0.9 || total > TARGET * 15) { speaking = false; loudFor = 0; lastBuf = buf; flush(); }
+        if (quietFor > (awake ? 1.0 : 0.6) || total > TARGET * 15) { speaking = false; loudFor = 0; lastBuf = buf; flush(); }
       } else if (quietFor > 0.3) loudFor = 0;
     };
     listening = true; micBtn.classList.add('on');
