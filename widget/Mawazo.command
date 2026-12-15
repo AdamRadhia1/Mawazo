@@ -30,4 +30,6 @@ nohup node_modules/electron/dist/Electron.app/Contents/MacOS/Electron . >/dev/nu
 disown
 echo "Mawazo is on your desktop. Say “hey Mawazo”, or click the orb to type."
 sleep 2
-osascript -e 'tell application "Terminal" to close (every window whose name contains "Mawazo")' >/dev/null 2>&1
+# Close only THIS Terminal window (found by its tty), never other windows that have "Mawazo" in their names
+TTY="$(tty 2>/dev/null)"
+[ -n "$TTY" ] && osascript -e "tell application \"Terminal\" to close (every window whose tabs contains (tab whose tty is \"$TTY\"))" >/dev/null 2>&1

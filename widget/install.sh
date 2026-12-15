@@ -53,9 +53,23 @@ main() {
 
   bold "3. Making the $NAME app"
   APP="$APPS/$NAME.app"; mkdir -p "$APPS"; rm -rf "$APP"
-  run osacompile -o "$APP" \
-    -e "set launcher to \"$DEST/Mawazo.command\"" \
-    -e "do shell script \"open -a Terminal \" & quoted form of launcher" \
+  # The app starts the widget directly, with no Terminal window. Only when it isn't set up yet
+  # (first time) does it open Terminal, to show the setup.
+  cat > "$TMP/app.applescript" <<APPLESCRIPT
+set d to "$DEST"
+set ok to true
+try
+  do shell script "test -d " & quoted form of (d & "/node_modules/electron/dist/Electron.app/Contents/Frameworks")
+on error
+  set ok to false
+end try
+if ok then
+  do shell script "export PATH=/opt/homebrew/bin:/usr/local/bin:\$PATH; (curl -s -m 1 http://127.0.0.1:11434/api/tags >/dev/null 2>&1 || open -ga Ollama) ; cd " & quoted form of d & " && nohup node_modules/electron/dist/Electron.app/Contents/MacOS/Electron . >/dev/null 2>&1 &"
+else
+  do shell script "open -a Terminal " & quoted form of (d & "/Mawazo.command")
+end if
+APPLESCRIPT
+  run osacompile -o "$APP" "$TMP/app.applescript" \
     || stop "The app couldn't be made." "You can still start it: open $DEST and double-click Mawazo.command."
   codesign --force --sign - "$APP" >/dev/null 2>&1; touch "$APP"
   echo "  $APP"; echo
