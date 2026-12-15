@@ -53,6 +53,7 @@
 
   /* ---------- Header ---------- */
   .logo { display: block; margin: 28px auto 0; width: min(432px, 60vw); height: auto; }
+  .logo-link { display: block; text-decoration: none; color: inherit; }
   .logo text { font-family: "gear-wide", "Gear Wide", "Krona One", sans-serif; font-weight: 700; font-style: normal; }
 
   .site-privacy {
@@ -229,7 +230,7 @@
 </head>
 <body>
 
-<svg class="logo" viewBox="0 0 432 44" role="img" aria-label="Mawazo">
+<a class="logo-link" href="home.html" aria-label="Mawazo, back to the main page"><svg class="logo" viewBox="0 0 432 44" role="img" aria-label="Mawazo">
   <defs>
     <linearGradient id="metal" x1="0" x2="1" y1="0" y2="0">
       <stop offset="0"    stop-color="#5f4545"/>
@@ -240,7 +241,7 @@
     </linearGradient>
   </defs>
   <text x="0" y="44" font-size="61" textLength="432" lengthAdjust="spacingAndGlyphs" fill="url(#metal)">MAWAZO</text>
-</svg>
+</svg></a>
 
 <nav>
   <a class="nav-back" href="home.html" id="back">Back</a>
