@@ -32,6 +32,8 @@
     const d = drag; drag = null;
     if (d.moved) window.mawazo.drop(); else { setOpen(!open); }
   });
+  $('x').addEventListener('click', e => { e.stopPropagation(); try { speechSynthesis.cancel(); } catch {} setOpen(false); window.mawazo.hide(); });
+  window.mawazo.onPop(() => { orb.classList.remove('pop'); void orb.offsetWidth; orb.classList.add('pop'); });
   orb.addEventListener('contextmenu', e => { e.preventDefault(); window.mawazo.menu(); });
 
   // ---------- asking ----------
@@ -79,7 +81,7 @@
   }
   function endAwake() { awake = false; clearTimeout(wakeTimer); orb.classList.remove('listening'); hint.textContent = ''; }
   function wake() {
-    awake = true; fromVoice = true; setOpen(true); hint.textContent = 'Listening…'; orb.classList.add('listening');
+    awake = true; fromVoice = true; window.mawazo.show(); setOpen(true); hint.textContent = 'Listening…'; orb.classList.add('listening');
     clearTimeout(wakeTimer); wakeTimer = setTimeout(() => { endAwake(); }, 9000);
   }
   async function heard(samples) {
@@ -134,6 +136,19 @@
     listening = false; speaking = false; micBtn.classList.remove('on'); endAwake();
   }
   micBtn.addEventListener('click', () => { if (!listening) startListening().then(() => listening && wake()); else if (!awake) wake(); else stopListening(); });
+
+  // ---------- greeting, once, on the first start after install ----------
+  const GREETING = "Hi, I'm Mawazo.";
+  async function greet() {
+    const g = await window.mawazo.greeting();
+    if (!g.first) return;
+    await new Promise(r => setTimeout(r, 1100));        // let her finish bouncing in
+    setOpen(true); say(GREETING); orb.classList.add('spinning');
+    const done = () => { orb.classList.remove('spinning'); setTimeout(() => { if (!busy && !awake) { say(''); setOpen(false); } }, 4000); };
+    if (g.file) { const a = new Audio(g.file); a.onended = done; a.onerror = () => { speak(GREETING); setTimeout(done, 6000); }; a.play().catch(() => { speak(GREETING); setTimeout(done, 6000); }); }
+    else { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(GREETING); u.onend = done; speechSynthesis.speak(u); } catch { setTimeout(done, 6000); } }
+  }
+  greet();
 
   // Start listening for the wake phrase; the first time, the small speech model downloads (about 40 MB).
   window.mawazo.onProgress(n => { hint.textContent = `Learning to listen… ${n}%`; });

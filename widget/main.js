@@ -28,9 +28,29 @@ function createWindow() {
   win.setAlwaysOnTop(true, 'floating');
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.once('ready-to-show', () => win.showInactive());
+  win.once('ready-to-show', () => bounceIn());
   state.win = win;
 }
+
+// She bounces in from the side of the screen she lives on.
+function easeOutBounce(t) { const n = 7.5625, d = 2.75; if (t < 1/d) return n*t*t; if (t < 2/d) return n*(t -= 1.5/d)*t + .75; if (t < 2.5/d) return n*(t -= 2.25/d)*t + .9375; return n*(t -= 2.625/d)*t + .984375; }
+function bounceIn() {
+  const win = state.win; if (!win) return;
+  clearInterval(state.bounce);
+  const b = win.getBounds(), wa = screen.getDisplayMatching(b).workArea;
+  const toLeft = b.x + b.width / 2 < wa.x + wa.width / 2;
+  const from = toLeft ? wa.x - b.width : wa.x + wa.width, to = b.x, t0 = Date.now(), D = 1000;
+  win.setBounds({ ...b, x: from }); win.showInactive(); win.webContents.send('pop');
+  state.bounce = setInterval(() => {
+    const t = Math.min(1, (Date.now() - t0) / D);
+    win.setBounds({ ...win.getBounds(), x: Math.round(from + (to - from) * easeOutBounce(t)) });
+    if (t >= 1) clearInterval(state.bounce);
+  }, 16);
+}
+function showWidget() { if (!state.win) return; if (state.win.isVisible()) state.win.showInactive(); else bounceIn(); }
+function hideWidget() { if (state.win) state.win.hide(); }
+ipcMain.on('hide', hideWidget);
+ipcMain.on('show', showWidget);
 
 // Grow downward from the orb for the typing box and the answer; keep the whole window on screen.
 function sizeWindow(h) {
@@ -58,20 +78,30 @@ ipcMain.on('drop', () => {
   state.cfg.pos = { x: nx, y: ny }; saveCfg();
   win.webContents.send('side', toLeft ? 'left' : 'right');
 });
+// First start after install: she greets the person once. Plays renderer/assets/greeting.(mp3|wav|m4a|ogg) if present.
+ipcMain.handle('greeting', () => {
+  const first = !state.cfg.greeted; if (first) { state.cfg.greeted = true; saveCfg(); }
+  const dir = path.join(__dirname, 'renderer', 'assets');
+  const f = ['mp3', 'wav', 'm4a', 'ogg'].map(e => `greeting.${e}`).find(n => fs.existsSync(path.join(dir, n)));
+  return { first: first || process.env.MAWAZO_GREET === '1', file: f ? `assets/${f}` : null };
+});
 ipcMain.handle('bounds', () => state.win.getBounds());
 ipcMain.on('open-site', (_e, query) => {
   const u = new URL('board.html', SITE);
   if (query) u.searchParams.set('idea', String(query).slice(0, 200));
   shell.openExternal(u.toString());
 });
-ipcMain.on('menu', () => {
-  Menu.buildFromTemplate([
-    { label: 'Open Mawazo', click: () => shell.openExternal(SITE) },
+function buildMenu() {
+  return Menu.buildFromTemplate([
+    { label: 'Open Mawazo', click: showWidget },
+    { label: 'Hide Mawazo', click: hideWidget },
+    { label: 'Open the website', click: () => shell.openExternal(SITE) },
     { label: 'Ollama model', submenu: (state.models || []).map(m => ({ label: m, type: 'radio', checked: m === state.cfg.model, click: () => { state.cfg.model = m; saveCfg(); } })) },
     { type: 'separator' },
     { label: 'Quit Mawazo', click: () => app.quit() },
-  ]).popup({ window: state.win });
-});
+  ]);
+}
+ipcMain.on('menu', () => buildMenu().popup({ window: state.win }));
 
 // ---------- Ollama ----------
 const SYSTEM = `You are Mawazo, a creative assistant that lives on someone's desktop and helps them get past creative blocks.
@@ -149,11 +179,11 @@ app.whenReady().then(() => {
   state.cfgFile = path.join(app.getPath('userData'), 'widget.json'); loadCfg();
   if (process.platform === 'darwin' && app.dock) app.dock.hide();
   createWindow();
-  state.tray = new Tray(nativeImage.createEmpty()); state.tray.setTitle('◐'); state.tray.setToolTip('Mawazo');
-  state.tray.on('click', () => ipcMain.emit('menu'));
-  state.tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Show Mawazo', click: () => { state.win.showInactive(); } },
-    { label: 'Open the website', click: () => shell.openExternal(SITE) },
-    { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]));
+  // She lives in the menu bar too: click her to open, right-click for the menu
+  const icon = nativeImage.createFromPath(path.join(__dirname, 'renderer', 'assets', 'tray.png'));
+  icon.addRepresentation({ scaleFactor: 2, buffer: fs.readFileSync(path.join(__dirname, 'renderer', 'assets', 'tray@2x.png')) });
+  state.tray = new Tray(icon); state.tray.setToolTip('Mawazo');
+  state.tray.on('click', showWidget);
+  state.tray.on('right-click', () => state.tray.popUpContextMenu(buildMenu()));
 });
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', e => {});   // she keeps living in the menu bar
