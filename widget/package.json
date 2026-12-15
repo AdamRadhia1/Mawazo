@@ -1,0 +1,11 @@
+{
+  "name": "mawazo-widget",
+  "productName": "Mawazo",
+  "version": "0.1.0",
+  "description": "Say \"hey Mawazo\": a desktop creative assistant that lives at the side of your screen.",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "start": "electron ." },
+  "dependencies": { "@huggingface/transformers": "^3.0.0" },
+  "devDependencies": { "electron": "^33.0.0" }
+}

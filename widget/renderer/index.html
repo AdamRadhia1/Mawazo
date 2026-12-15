@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Mawazo</title>
+<link rel="stylesheet" href="widget.css">
+</head>
+<body class="day">
+<div id="stage">
+  <div class="orb-wrap" id="orbWrap">
+    <div class="orb" id="orb" title="Say “hey Mawazo”, or click to type">
+      <span class="ghost" style="--r:12px;--s:1;--dur:1.1s"></span>
+      <span class="ghost" style="--r:20px;--s:.92;--dur:1.7s;--dir:reverse"></span>
+      <span class="ghost" style="--r:8px;--s:1.06;--dur:.8s"></span>
+      <span class="ghost" style="--r:26px;--s:.85;--dur:2.3s;--dir:reverse"></span>
+    </div>
+  </div>
+  <div class="panel" id="panel" hidden>
+    <form class="thought" id="form" autocomplete="off">
+      <input id="idea" type="text" placeholder="What are you thinking?" aria-label="What are you thinking?">
+      <button type="button" id="mic" class="micbtn" aria-label="Speak" title="Speak"></button>
+    </form>
+    <p class="reply" id="reply" role="status" aria-live="polite" hidden></p>
+    <div class="actions" id="actions" hidden>
+      <button id="see" type="button">See results on Mawazo</button>
+    </div>
+    <p class="hint" id="hint"></p>
+  </div>
+</div>
+<script src="widget.js"></script>
+</body>
+</html>

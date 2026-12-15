@@ -1,0 +1,47 @@
+:root { --c: #E96467; --e: #CCE018; }
+body.night { --c: #7b5cff; --e: #4aa8ff; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: transparent; overflow: hidden; height: 100%; }
+body { font-family: "Intel One Mono", ui-monospace, Menlo, monospace; font-weight: 700; text-transform: uppercase; user-select: none; -webkit-user-select: none; }
+#stage { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.orb-wrap { width: 132px; height: 132px; flex: none; display: grid; place-items: center; }
+.orb {
+  position: relative; width: 96px; height: 96px; border-radius: 50%; cursor: grab;
+  background: radial-gradient(circle closest-side at center, var(--c) 0%, var(--c) 29%, var(--e) 100%);
+  box-shadow: 0 6px 28px color-mix(in srgb, var(--e) 35%, transparent);
+  transition: transform .25s;
+  animation: breathe 5s ease-in-out infinite;
+}
+.orb:active { cursor: grabbing; }
+@keyframes breathe { 50% { transform: scale(1.04); } }
+/* the same woozy, orbiting-ghost animation as the orb on the website while it is generating */
+.orb .ghost { position: absolute; inset: 0; border-radius: 50%; background: inherit; opacity: 0; pointer-events: none; transition: opacity .5s; }
+.orb.spinning { animation: orb-woozy 1.6s ease-in-out infinite; }
+.orb.spinning .ghost { opacity: .5; animation: ghost-orbit var(--dur) linear infinite var(--dir, normal); }
+@keyframes ghost-orbit {
+  from { transform: rotate(0) translateX(var(--r)) rotate(0) scale(var(--s)); }
+  50%  { transform: rotate(180deg) translateX(calc(var(--r) * .4)) rotate(-180deg) scale(calc(var(--s) * 1.12)); }
+  to   { transform: rotate(360deg) translateX(var(--r)) rotate(-360deg) scale(var(--s)); }
+}
+@keyframes orb-woozy {
+  0% { transform: rotate(0) scale(1); filter: hue-rotate(0) blur(0); }
+  25% { transform: rotate(-9deg) scale(1.05); filter: hue-rotate(30deg) blur(1px); }
+  50% { transform: rotate(0) scale(.97); filter: hue-rotate(0) blur(0); }
+  75% { transform: rotate(9deg) scale(1.05); filter: hue-rotate(-30deg) blur(1px); }
+  100% { transform: rotate(0) scale(1); filter: hue-rotate(0) blur(0); }
+}
+/* listening: the orb swells with your voice (--lvl is set from the microphone level) */
+.orb.listening { animation: none; transform: scale(calc(1.06 + var(--lvl, 0) * .5)); box-shadow: 0 0 0 calc(4px + var(--lvl, 0) * 40px) color-mix(in srgb, var(--e) 22%, transparent); transition: transform .08s, box-shadow .08s; }
+.panel { width: 320px; margin-top: -6px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; animation: drop .25s ease-out; }
+.panel[hidden] { display: none; }
+@keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
+.thought { position: relative; height: 62px; border-radius: 16px; background: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.3); }
+.thought input { width: 100%; height: 100%; border: 0; outline: 0; background: transparent; border-radius: 16px; padding: 0 54px 0 24px; font: inherit; font-size: 14px; letter-spacing: .02em; color: #1a0f0f; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
+.thought input::placeholder { color: #9b8585; }
+.micbtn { position: absolute; right: 12px; top: 15px; width: 32px; height: 32px; border: 0; border-radius: 50%; cursor: pointer; background: radial-gradient(circle closest-side, var(--c) 0 29%, var(--e) 100%); }
+.micbtn::after { content: ""; position: absolute; left: 12px; top: 8px; width: 8px; height: 12px; border-radius: 4px; background: #fff; box-shadow: 0 5px 0 -2px #fff; }
+.micbtn.on { outline: 3px solid #1a0f0f33; }
+.reply { padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,.94); color: #1a0f0f; font-size: 12px; line-height: 1.5; text-transform: none; letter-spacing: 0; font-weight: 600; user-select: text; -webkit-user-select: text; box-shadow: 0 8px 30px rgba(0,0,0,.25); max-height: 260px; overflow: auto; }
+.reply[hidden], .actions[hidden] { display: none; }
+.actions button { width: 100%; height: 44px; border: 0; border-radius: 14px; cursor: pointer; font: inherit; font-size: 12px; text-transform: uppercase; color: #1a0f0f; background: linear-gradient(90deg, var(--c), var(--e)); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.hint { text-align: center; font-size: 10px; letter-spacing: .08em; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.6); min-height: 14px; }

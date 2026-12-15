@@ -416,7 +416,8 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   });
 
   // Carry the idea typed on the landing page into the board's search.
-  const idea = sessionStorage.getItem('mawazo-idea');
+  // (The desktop widget sends its idea as board.html?idea=...)
+  const idea = sessionStorage.getItem('mawazo-idea') || new URLSearchParams(location.search).get('idea');
   if (idea) sessionStorage.removeItem('mawazo-idea');
 
   // ---------- Saving ideas to wazo folders ----------

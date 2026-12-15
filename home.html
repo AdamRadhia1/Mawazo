@@ -201,6 +201,15 @@
   }
   .site-privacy:hover { opacity: .65; }
 
+  /* Desktop widget download, bottom right */
+  .get-widget { position: absolute; right: 34px; bottom: 30px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 11px; letter-spacing: .04em; }
+  .get-widget > button { font: inherit; text-transform: uppercase; letter-spacing: inherit; color: var(--bg-top); background: linear-gradient(90deg, var(--orb-center), var(--orb-edge)); border: 0; border-radius: 12px; padding: 12px 18px; cursor: pointer; }
+  body:not(.light) .get-widget > button { color: #1a0f0f; }
+  .gw-box { display: none; width: min(420px, 86vw); padding: 14px; border-radius: 14px; background: var(--input-bg); color: #1a0f0f; text-transform: none; font-weight: 600; line-height: 1.5; letter-spacing: 0; }
+  .gw-box.open { display: block; }
+  .gw-box code { display: block; margin: 8px 0; padding: 10px; border-radius: 8px; background: #f3e9e6; font-size: 11px; word-break: break-all; user-select: all; }
+  .gw-box button { font: inherit; font-size: 11px; font-weight: 700; text-transform: uppercase; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; background: #1a0f0f; color: #fff; }
+
   /* "+" scan button, to the right of the thought box */
   .thought { position: relative; }
   .scan {
@@ -249,6 +258,7 @@
     .nav-shuffle { left: 100px; }
     .nav-about   { right: 20px; top: 64px; }
     .site-privacy { left: 20px; bottom: 24px; }
+    .get-widget { display: none; }
     .mode        { right: 20px; }
     main { padding-top: 120px; }
     .orb { width: 240px; height: 240px; }
@@ -274,6 +284,16 @@
 </nav>
 
 <a class="site-privacy" href="privacy.html">Privacy Policy</a>
+
+<div class="get-widget" id="getWidget">
+  <div class="gw-box" id="gwBox">
+    A little orb for your Mac desktop. Say “hey Mawazo” or type, and it brings your ideas here. Needs a Mac with Apple Silicon and <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a>. Paste this into Terminal:
+    <code id="gwCmd">curl -fsSL https://adamradhia1.github.io/Mawazo/widget/install.sh | bash -s -- --choose</code>
+    <button type="button" id="gwCopy">Copy</button>
+  </div>
+  <button type="button" id="gwBtn" aria-expanded="false" aria-controls="gwBox">Get the desktop widget</button>
+</div>
+
 
 
 <main>
@@ -382,6 +402,17 @@
       console.error(e);
       scanStatus.textContent = "Couldn't scan that image. Try a different one, or type your idea.";
     } finally { scanBtn.disabled = false; delete scanStatus.dataset.busy; }
+  });
+
+
+  // Desktop widget: show the install line, and copy it
+  document.getElementById('gwBtn').addEventListener('click', e => {
+    const open = document.getElementById('gwBox').classList.toggle('open');
+    e.currentTarget.setAttribute('aria-expanded', open);
+  });
+  document.getElementById('gwCopy').addEventListener('click', async e => {
+    try { await navigator.clipboard.writeText(document.getElementById('gwCmd').textContent); e.currentTarget.textContent = 'Copied'; }
+    catch { e.currentTarget.textContent = 'Select the line and copy it'; }
   });
 
   const palettes = [
