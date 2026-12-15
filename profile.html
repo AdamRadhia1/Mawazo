@@ -170,11 +170,27 @@
   .panel.deleting .rm-hint { display: block; }
   .wazo[hidden] { display: none; }
   .wz-menu { position: fixed; z-index: 30; min-width: 210px; padding: 6px; background: #fff; border-radius: 16px; box-shadow: 0 10px 34px rgba(0,0,0,.4); animation: menuIn .16s ease-out; }
-  .wz-menu[hidden] { display: none; }
+  .wz-menu[hidden], .wz-menu button[hidden] { display: none; }
   .panel .wz-menu button { display: block; width: 100%; padding: 12px 14px; border: 0; border-radius: 10px; background: none; text-align: left; font-size: 15px; }
   .panel .wz-menu button:hover, .panel .wz-menu button:focus-visible { background: #f0f0f0; }
   .panel .wz-menu button.danger { color: #ff1f6b; }
   @keyframes menuIn { from { opacity: 0; transform: scale(.94); } }
+  .pk-modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(0,0,0,.6); padding: 20px; font-family: inherit; font-weight: 700; color: #000; }
+  .pk-modal[hidden] { display: none; }
+  .pk-modal button { font-family: inherit; font-weight: 700; cursor: pointer; }
+  .pk-card { width: min(760px, 100%); max-height: 86vh; display: flex; flex-direction: column; background: #fff; border-radius: 24px; overflow: hidden; animation: menuIn .18s ease-out; }
+  .pk-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; font-size: 22px; border-bottom: 1px solid #eee; }
+  .pk-card header b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pk-x { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #eee; font-size: 16px; }
+  .pk-body { overflow-y: auto; padding: 8px 24px 24px; }
+  .pk-label { margin: 16px 0 10px; font-size: 13px; opacity: .6; text-transform: uppercase; letter-spacing: .04em; }
+  .pk-grads { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 10px; }
+  .pk-grads button { height: 54px; border: 2px solid transparent; border-radius: 12px; transition: transform .12s, border-color .12s; }
+  .pk-ideas { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+  .pk-ideas button { aspect-ratio: 4 / 5; border: 2px solid transparent; border-radius: 10px; background: #d9d9d9 center/cover; transition: transform .12s, border-color .12s; }
+  .pk-grads button:hover, .pk-ideas button:hover, .pk-grads button:focus-visible, .pk-ideas button:focus-visible { transform: scale(1.04); border-color: #ff1f6b; outline: none; }
+  .pk-up { display: block; margin-top: 20px; padding: 12px 18px; border: 0; border-radius: 22px; background: #4c23d2; color: #fff; font-size: 14px; }
+  .pk-up:hover { background: #5e3be0; }
   /* delete mode: tap a wazo to highlight it, then tap "-" */
   .panel.deleting .wazo { cursor: pointer; }
   .panel.deleting .wazo-card, .panel.deleting .wazo-name { pointer-events: none; }
@@ -279,7 +295,9 @@
   const DEFAULTS = () => ({
     name: '', affirmation: '', wazo: ['', '', '', ''],
     saved: {}, // ideas saved from the board: { wazoIndex: [{ src, alt, href, credit }] }
-    deleted: {} // wazo slots that were removed: { wazoIndex: true }
+    deleted: {}, // wazo slots that were removed: { wazoIndex: true }
+    covers: {}, // a saved idea chosen as a wazo's cover: { wazoIndex: imageUrl }
+    banner: null // { type: 'gradient', id } | { type: 'idea', src } | { type: 'file' } | null for the default
   });
   let st = DEFAULTS();
   try { st = Object.assign(DEFAULTS(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* first visit or blocked storage */ }
@@ -333,7 +351,7 @@
   function bindPhoto(key, trigger, el, max) {
     targets[key] = { el, max };
     trigger.addEventListener('click', () => { fileEl.dataset.key = key; fileEl.click(); });
-    getImg(key).then(b => { if (b) show(key, b); });
+    getImg(key).then(b => { if (b && (key !== 'cover' || !st.banner || st.banner.type === 'file')) show(key, b); });
   }
   fileEl.addEventListener('change', async () => {
     const key = fileEl.dataset.key, f = fileEl.files[0];
@@ -343,10 +361,14 @@
       const blob = await shrink(f, targets[key].max);
       show(key, blob);   // appears straight away
       putImg(key, blob); // and is saved
+      if (key === 'cover') st.banner = { type: 'file' };
+      else if (key.startsWith('wazo')) { delete st.covers[key.slice(4)]; refreshWazo(+key.slice(4)); }
+      save();
     } catch (e) { /* not a readable image: leave things as they were */ }
   });
   const cover = document.getElementById('cover'), avatar = document.getElementById('avatar');
-  bindPhoto('cover', cover, cover, 1800);
+  bindPhoto('cover', document.createElement('span'), cover, 1800); // the banner opens a chooser; the chooser starts the file picker
+  cover.addEventListener('click', () => openBannerPicker());
   bindPhoto('avatar', avatar, document.getElementById('avatarPhoto'), 480);
 
   // ---------- Wazo cards ----------
@@ -382,9 +404,10 @@
     const list = st.saved[id] || [], n = list.length;
     const cnt = fig.querySelector('.wazo-count'), card = fig.querySelector('.wazo-card');
     cnt.hidden = !n; cnt.textContent = n + (n === 1 ? ' idea' : ' ideas');
-    if (!card.classList.contains('has-img')) { // a cover photo wins; otherwise show the latest saved idea
-      card.style.backgroundImage = n ? 'url("' + encUrl(list[0].src) + '")' : '';
-      card.classList.toggle('has-saved', !!n);
+    if (!card.classList.contains('has-img')) { // an uploaded photo wins; then a saved idea picked as the cover; else the latest saved idea
+      const c = st.covers[id], use = (c && list.some(i => i.src === c)) ? c : (n ? list[0].src : '');
+      card.style.backgroundImage = use ? 'url("' + encUrl(use) + '")' : '';
+      card.classList.toggle('has-saved', !!use);
     }
   }
   const refreshAll = () => { for (let i = 0; i < wazosEl.children.length; i++) refreshWazo(i); };
@@ -431,16 +454,101 @@
     else setDeleting(false);
   });
   addEventListener('keydown', e => { if (e.key === 'Escape') setDeleting(false); });
+  // ---------- Choosing a picture: from your saved ideas, a gradient (banner), or a file from your computer ----------
+  const GRADS = [
+    { name: 'Aura', css: 'radial-gradient(ellipse closest-side at 50% 50%, #dc00f4 0, #db1ce5 12.5%, #da53c5 37.5%, #d8a597 75%, #d7dc77 100%)' },
+    { name: 'Sunset', css: 'linear-gradient(120deg, #ff7e5f, #feb47b 55%, #ff3d77)' },
+    { name: 'Ocean', css: 'radial-gradient(ellipse at 30% 40%, #00e0ff, #0a2a6b 75%)' },
+    { name: 'Forest', css: 'linear-gradient(135deg, #0f5132, #7bd88f)' },
+    { name: 'Lilac', css: 'linear-gradient(120deg, #8e7dff, #ffb3e6)' },
+    { name: 'Midnight', css: 'radial-gradient(ellipse at 50% 30%, #5b2a86, #0d0b1e 75%)' },
+    { name: 'Citrus', css: 'linear-gradient(120deg, #e7ff0a, #ff8a00)' },
+    { name: 'Rose', css: 'radial-gradient(ellipse at 70% 50%, #ff1f6b, #ffd1dc 80%)' },
+    { name: 'Mint', css: 'linear-gradient(135deg, #a8ffd8, #4cc9f0)' },
+    { name: 'Ember', css: 'radial-gradient(ellipse at 20% 80%, #ff512f, #dd2476 60%, #2b0b3a)' }
+  ];
+  function clearPhoto(key, el) { // forget an uploaded photo so another choice can take its place
+    delImg(key);
+    if (urls[key]) { URL.revokeObjectURL(urls[key]); delete urls[key]; }
+    el.classList.remove('has-img'); el.style.backgroundImage = '';
+  }
+  function applyBanner() {
+    const b = st.banner;
+    if (!b || b.type === 'file') return; // an uploaded photo is put in place by bindPhoto
+    cover.classList.remove('has-img');
+    cover.style.backgroundImage = b.type === 'gradient' ? (GRADS[b.id] ? GRADS[b.id].css : '') : 'url("' + encUrl(b.src) + '")';
+  }
+  const pk = document.createElement('div');
+  pk.className = 'pk-modal'; pk.hidden = true; pk.setAttribute('role', 'dialog'); pk.setAttribute('aria-modal', 'true');
+  pk.innerHTML = '<div class="pk-card"><header><b></b><button class="pk-x" type="button" aria-label="Close">\u2715</button></header><div class="pk-body"></div></div>';
+  document.body.appendChild(pk);
+  const closePicker = () => { pk.hidden = true; };
+  pk.querySelector('.pk-x').addEventListener('click', closePicker);
+  pk.addEventListener('click', e => { if (e.target === pk) closePicker(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !pk.hidden) closePicker(); });
+  function openPicker({ title, gradients, ideas, onGradient, onIdea, onFile }) {
+    pk.querySelector('b').textContent = title;
+    const body = pk.querySelector('.pk-body'); body.innerHTML = '';
+    const label = t => { const h = document.createElement('p'); h.className = 'pk-label'; h.textContent = t; body.appendChild(h); };
+    if (gradients) {
+      label('Gradients');
+      const row = document.createElement('div'); row.className = 'pk-grads';
+      GRADS.forEach((g, i) => {
+        const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', g.name + ' gradient'); b.title = g.name;
+        b.style.background = g.css;
+        b.addEventListener('click', () => { closePicker(); onGradient(i); });
+        row.appendChild(b);
+      });
+      body.appendChild(row);
+    }
+    if (ideas.length) {
+      label('From your saved ideas');
+      const grid = document.createElement('div'); grid.className = 'pk-ideas';
+      ideas.forEach(it => {
+        const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', it.alt || 'Saved idea');
+        b.style.backgroundImage = 'url("' + encUrl(it.src) + '")';
+        b.addEventListener('click', () => { closePicker(); onIdea(it.src); });
+        grid.appendChild(b);
+      });
+      body.appendChild(grid);
+    } else if (!gradients) { label('Nothing saved here yet.'); }
+    const up = document.createElement('button'); up.type = 'button'; up.className = 'pk-up'; up.textContent = 'Upload from your computer';
+    up.addEventListener('click', () => { closePicker(); onFile(); });
+    body.appendChild(up);
+    pk.hidden = false; (body.querySelector('button') || pk.querySelector('.pk-x')).focus({ preventScroll: true });
+  }
+  function openBannerPicker() {
+    const all = [], seen = new Set();
+    Object.keys(st.saved).forEach(k => { if (!st.deleted[k]) (st.saved[k] || []).forEach(it => { if (!seen.has(it.src)) { seen.add(it.src); all.push(it); } }); });
+    openPicker({
+      title: 'Banner', gradients: true, ideas: all.slice(0, 60),
+      onGradient: i => { clearPhoto('cover', cover); st.banner = { type: 'gradient', id: i }; applyBanner(); save(); },
+      onIdea: src => { clearPhoto('cover', cover); st.banner = { type: 'idea', src }; applyBanner(); save(); },
+      onFile: () => { fileEl.dataset.key = 'cover'; fileEl.click(); }
+    });
+  }
+  function openWazoPicker(id) {
+    const card = wazosEl.children[id].querySelector('.wazo-card');
+    openPicker({
+      title: (st.wazo[id] || '').trim() || 'Cover photo', gradients: false, ideas: st.saved[id] || [],
+      onIdea: src => { clearPhoto('wazo' + id, card); st.covers[id] = src; save(); refreshWazo(id); },
+      onFile: () => { fileEl.dataset.key = 'wazo' + id; fileEl.click(); }
+    });
+  }
+
+  applyBanner();
+
   // Pressing a wazo asks what to do with it: pick a cover photo from your device, or delete it
   const menu = document.createElement('div');
   menu.className = 'wz-menu'; menu.setAttribute('role', 'menu'); menu.hidden = true;
-  menu.innerHTML = '<button type="button" role="menuitem" data-act="photo"></button><button type="button" role="menuitem" data-act="delete" class="danger">Delete wazo</button>';
+  menu.innerHTML = '<button type="button" role="menuitem" data-act="idea">Pick a saved idea</button><button type="button" role="menuitem" data-act="photo"></button><button type="button" role="menuitem" data-act="delete" class="danger">Delete wazo</button>';
   panel.appendChild(menu);
   let menuId = -1;
   function closeMenu() { menu.hidden = true; menuId = -1; }
   function openMenu(id, card) {
     menuId = id;
-    menu.querySelector('[data-act="photo"]').textContent = card.classList.contains('has-img') ? 'Change cover photo' : 'Add cover photo';
+    menu.querySelector('[data-act="photo"]').textContent = card.classList.contains('has-img') ? 'Upload a different photo' : 'Upload a photo';
+    menu.querySelector('[data-act="idea"]').hidden = !(st.saved[id] || []).length;
     menu.hidden = false;
     const r = card.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
     menu.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
@@ -451,6 +559,7 @@
     const b = e.target.closest('button'); if (!b) return;
     const id = menuId; closeMenu();
     if (b.dataset.act === 'photo') { fileEl.dataset.key = 'wazo' + id; fileEl.click(); }
+    else if (b.dataset.act === 'idea') openWazoPicker(id);
     else deleteWazo(id);
   });
   document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.wazo-card')) closeMenu(); }, true);

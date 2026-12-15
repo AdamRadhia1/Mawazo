@@ -25,7 +25,6 @@
   .dock.dragging .bar { cursor: grabbing; }
   .dock[hidden] { display: none; }
   .dock.glide { transition: left .75s cubic-bezier(.22,.9,.24,1), top .75s cubic-bezier(.22,.9,.24,1); }
-  .dock.on-profile .away { display: none; }
   .restore { display: none; flex: none; width: 30px; height: 30px; padding: 0; border: 0; background: none; place-items: center; }
   .restore svg { width: 20px; height: 20px; fill: #fff; pointer-events: none; }
   .dock.mini { width: 64px; }
@@ -107,7 +106,8 @@
   })();
   function pageShown(name, search, title) { // keep the address bar and tab title in step; the playlist follows the page
     const was = onProfile; page = name; onProfile = name === 'profile.html';
-    if (onProfile) closed = false; // coming back to the profile brings the playlist back
+    if (onProfile) { closed = false; miniP = false; } // coming back to the profile brings the playlist back
+    else if (was) followed = state === 'playing' || state === 'loading'; // it only follows you away if music is playing
     updateDock();
     if (was !== onProfile) { // leaving the profile glides it to the right-hand side; coming back glides it home
       const target = onProfile ? (saved.profile || dflt.profile()) : (saved.side || dflt.side());
@@ -209,10 +209,10 @@
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(POS)) || {}; } catch (e) { /* default */ }
   if (typeof saved.x === 'number') saved = { profile: { x: saved.x, y: saved.y } }; // older format
-  let mini = !!saved.mini, onProfile = page === 'profile.html', closed = false, pos = null, glideT = 0;
-  const FULL = 380, MINI = 64, dockW = () => (mini && !onProfile) ? MINI : FULL;
+  let mini = !!saved.mini, miniP = false, followed = false, onProfile = page === 'profile.html', closed = false, pos = null, glideT = 0;
+  const FULL = 380, MINI = 64, collapsed = () => onProfile ? miniP : mini, dockW = () => collapsed() ? MINI : FULL;
   const dflt = {
-    profile: () => ({ x: innerWidth - FULL - 36, y: 150 }),
+    profile: () => ({ x: innerWidth - FULL - 36, y: 216 }),
     side: () => ({ x: innerWidth - dockW() - 16, y: Math.round(innerHeight * .4) })
   };
   const persist = () => { try { localStorage.setItem(POS, JSON.stringify(Object.assign({}, saved, { mini }))); } catch (e) { /* ignore */ } };
@@ -232,22 +232,26 @@
     if (!pos) return;
     dock.classList.toggle('up', pos.y + 35 + 312 > innerHeight && pos.y > innerHeight - pos.y - 35);
   }
-  // Shown on the profile (that is where it gets started). Elsewhere it only stays while music is going,
-  // and never on the home page.
+  // Shown on the profile (that is where it gets started). On other pages it only follows you if music was
+  // playing when you left the profile, and never shows on the home page.
   function updateDock() {
-    const active = state !== 'stopped';
-    dock.hidden = !(page !== 'home.html' && (onProfile || (active && !closed)));
+    dock.hidden = !(page !== 'home.html' && (onProfile || (followed && state !== 'stopped' && !closed)));
     dock.classList.toggle('on-profile', onProfile);
-    const m = mini && !onProfile;
+    const m = collapsed();
     dock.classList.toggle('mini', m);
     if (m) setOpen(false);
   }
-  function setMini(v) { // keeps the right edge where it is
-    const right = pos.x + dockW(); mini = v; updateDock(); place(right - dockW(), pos.y, true);
+  function collapse(v) { // shrink to the little tab, or open back up; the right edge stays put
+    const right = pos.x + dockW();
+    if (onProfile) miniP = v; else mini = v;
+    updateDock(); place(right - dockW(), pos.y, true);
   }
-  document.getElementById('min').addEventListener('click', () => setMini(true));
-  document.getElementById('restore').addEventListener('click', () => setMini(false));
-  document.getElementById('close').addEventListener('click', () => { closed = true; stopAll(); });
+  document.getElementById('min').addEventListener('click', () => collapse(true));
+  document.getElementById('restore').addEventListener('click', () => collapse(false));
+  document.getElementById('close').addEventListener('click', () => {
+    if (onProfile) { stopAll(); collapse(true); } // on the profile it folds into the tab so it can be started again
+    else { closed = true; followed = false; stopAll(); } // elsewhere it goes away
+  });
   const start = (onProfile ? saved.profile : saved.side) || (onProfile ? dflt.profile() : dflt.side());
   place(start.x, start.y);
   updateDock();
