@@ -91,6 +91,15 @@
     if (PAGES.includes(p)) view.src = p + (h.includes('?') ? h.slice(h.indexOf('?')) : '');
     dock.hidden = !PAGES.includes(p) || p === 'home.html'; // the playlist stays off the main page
   })();
+  function pageShown(name, search, title) { // keep the address bar and tab title in step, and show the playlist everywhere but home
+    dock.hidden = name === 'home.html'; if (pos) place(pos.x, pos.y);
+    try { history.replaceState(null, '', '#' + name + (search || '')); } catch (e) { /* ignore */ }
+    document.title = title || 'Mawazo';
+  }
+  addEventListener('message', e => {
+    const d = e.data;
+    if (e.source === view.contentWindow && d && d.mawazo === 1 && PAGES.includes(d.name)) pageShown(d.name, d.search, d.title);
+  });
   view.addEventListener('load', () => { // keep the address bar and tab title in step with the page inside
     try {
       const l = view.contentWindow.location, name = l.pathname.split('/').pop() || 'home.html';

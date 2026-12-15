@@ -1,7 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>if (window.top === window) location.replace('index.html#' + location.pathname.split('/').pop() + location.search);</script>
+<script>
+  if (window.top === window) location.replace('index.html#' + location.pathname.split('/').pop() + location.search);
+  // tell the frame which page is showing (also when the browser restores it from its back/forward cache)
+  else addEventListener('pageshow', () => parent.postMessage({ mawazo: 1, name: location.pathname.split('/').pop() || 'home.html', search: location.search, title: document.title }, '*'));
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy Policy · Mawazo</title>
