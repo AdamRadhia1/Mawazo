@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>if (window.top === window) location.replace('index.html#' + location.pathname.split('/').pop() + location.search);</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mawazo — Profile</title>
@@ -120,57 +121,6 @@
   .name::placeholder, .affirm::placeholder, .wazo-name::placeholder { color: inherit; opacity: 1; }
   .name:hover, .affirm:hover, .wazo-name:hover { background: rgba(0,0,0,.04); }
 
-  /* ---------- Playlist dropdown ---------- */
-  .player-slot { flex: none; width: 396px; height: 44px; }
-  .player { position: relative; width: 100%; margin-top: 9px; z-index: 6; text-transform: uppercase; }
-  /* scrolling past the player pins its bar to the top of the window so the music stays in reach */
-  .player.pinned { position: fixed; top: 12px; margin-top: 0; z-index: 60; box-shadow: 0 6px 22px rgba(0,0,0,.35); }
-  .player-head { position: relative; height: 35px; background: #4c23d2; }
-  .player-toggle {
-    position: absolute; inset: 0; width: 100%; border: 0; background: none; color: #fff;
-    display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 12px 0 112px;
-    font-size: 12px; letter-spacing: .04em;
-  }
-  .player-toggle .now { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }
-  .player-toggle .chev { flex: none; width: 10px; height: 10px; border-right: 2px solid #ffffffad; border-bottom: 2px solid #ffffffad; transform: translateY(-2px) rotate(45deg); transition: transform .3s; }
-  .player.open .chev { transform: translateY(2px) rotate(-135deg); }
-  .ctl { position: absolute; top: 4px; z-index: 1; width: 23px; height: 27px; padding: 0; border: 0; background: none; border-radius: 50%; }
-  .ctl.play { left: 19px; }
-  .ctl.stop { left: 67px; }
-  .ctl:hover { filter: brightness(1.25); }
-  .ctl:active { transform: scale(.88); }
-  .ico { position: relative; display: block; width: 23px; height: 27px; overflow: hidden; pointer-events: none; }
-  .ico img { position: absolute; max-width: none; display: block; }
-  .ico.i-play { transform: scaleY(-1) rotate(-.12deg); }
-  .ico.i-play img { width: 202.07%; height: 171.4%; left: 0; top: -35.79%; }
-  .ico.i-stop { height: 26px; }
-  .ico.i-stop img { width: 201.57%; height: 180.28%; left: -101.57%; top: -42.61%; }
-  .player-list {
-    position: absolute; left: 0; right: 0; top: 35px; overflow: hidden;
-    max-height: 0; overflow-y: auto; background: #4f33cee6; transition: max-height .38s cubic-bezier(.22,.9,.24,1);
-  }
-  .player.open .player-list { max-height: 312px; }
-  .add-song {
-    display: block; width: 100%; height: 39px; margin: -1px 0 0; padding: 0 7px; text-align: left;
-    background: #4c23d2cc; border: 1px solid #000; border-radius: 0; color: #fff;
-    font-size: 14px; text-transform: uppercase;
-  }
-  .add-song:hover { background: #5e3be0cc; }
-  .add-song:focus-visible { outline-offset: -3px; }
-  .song {
-    display: block; width: 100%; height: 39px; padding: 0 7px; margin: 0;
-    background: #94cbe485; border: 1px solid #000; border-radius: 0; margin-top: -1px;
-    color: #fff; font-size: 14px; letter-spacing: 0; text-transform: uppercase;
-  }
-  .song:first-child { margin-top: 0; }
-  .song:focus-visible { outline-offset: -3px; }
-  .song.playing { background: #c8b6ffb0; }
-  .song[readonly] { cursor: pointer; }
-  .song.nofind { animation: shake .4s; }
-  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-  .song.loading { animation: pulse 1s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .55; } }
-
   /* ---------- Wazo cards ---------- */
   .wazos {
     display: grid; grid-template-columns: repeat(4, 244px); justify-content: space-between;
@@ -195,19 +145,6 @@
   }
   .wazo-count[hidden] { display: none; }
   .wazo-count:hover { background: rgba(26,15,15,.95); }
-  .ideas-modal { position: fixed; inset: 0; z-index: 100; display: none; place-items: center; background: rgba(0,0,0,.6); padding: 20px; }
-  .ideas-modal.show { display: grid; }
-  .ideas-card { width: min(920px, 100%); max-height: 86vh; display: flex; flex-direction: column; background: #fff; color: #000; border-radius: 24px; overflow: hidden; }
-  .ideas-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; font-size: 22px; border-bottom: 1px solid #eee; }
-  .ideas-card header b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ideas-close { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #eee; font-size: 16px; }
-  .ideas-grid { overflow-y: auto; padding: 20px 24px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
-  .idea { position: relative; aspect-ratio: 4 / 5; background: #d9d9d9; }
-  .idea a, .idea img { display: block; width: 100%; height: 100%; }
-  .idea img { object-fit: cover; }
-  .idea button { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(26,15,15,.78); color: #fff; font-size: 13px; }
-  .idea button:hover { background: #000; }
-
   .add-wazo {
     position: absolute; left: 29px; bottom: 22px; width: 46px; height: 45px; padding: 0; border: 0; background: none;
     transition: transform .15s, filter .15s;
@@ -216,9 +153,31 @@
   .add-wazo span { position: relative; display: block; font-size: 40px; line-height: 45px; color: #fff; text-align: center; }
   .add-wazo:hover { filter: brightness(1.1); }
   .add-wazo:active { transform: scale(.85); }
+  .rm-wazo {
+    position: absolute; left: 87px; bottom: 22px; width: 46px; height: 45px; padding: 0; border: 0; background: none;
+    transition: transform .15s, filter .15s;
+  }
+  .rm-wazo img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .rm-wazo span { position: relative; display: block; font-size: 40px; line-height: 45px; color: #fff; text-align: center; }
+  .rm-wazo:hover { filter: brightness(1.1); }
+  .rm-wazo:active { transform: scale(.85); }
+  .rm-wazo[aria-pressed="true"] img { filter: hue-rotate(200deg) saturate(2); }
+  .rm-hint { position: absolute; left: 147px; bottom: 34px; font-size: 14px; display: none; }
+  .panel.deleting .rm-hint { display: block; }
+  .wazo[hidden] { display: none; }
+  /* delete mode: tap a wazo to highlight it, then tap "-" */
+  .panel.deleting .wazo { cursor: pointer; }
+  .panel.deleting .wazo-card, .panel.deleting .wazo-name { pointer-events: none; }
+  .panel.deleting .wazo-count { pointer-events: none; }
+  .wazo-card, .wazo-name { transition: outline-color .15s, outline-offset .15s; }
+  .panel.deleting .wazo-card { outline: 3px solid transparent; outline-offset: 0; }
+  .panel.deleting .wazo:hover .wazo-card { outline-color: #ff1f6b66; outline-offset: 5px; }
+  .panel.deleting .wazo.picked .wazo-card { outline: 4px solid #ff1f6b; outline-offset: 5px; filter: brightness(.92); }
+  .panel.deleting .wazo.picked .wazo-name { color: #ff1f6b; }
+  .rm-wazo.armed { filter: drop-shadow(0 0 10px #ff1f6b); }
   .wazo.enter { animation: wazoIn .35s cubic-bezier(.22,.9,.24,1); }
   @keyframes wazoIn { from { opacity: 0; transform: translateY(16px) scale(.96); } }
-  @media (prefers-reduced-motion: reduce) { .wazo.enter, .song.nofind { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .wazo.enter { animation: none; } }
 
   @media (max-width: 1100px) {
     .wazos { grid-template-columns: repeat(2, minmax(0, 244px)); }
@@ -236,7 +195,6 @@
     .top { flex-direction: column; padding: 12px 16px 0; }
     .who { max-width: none; width: 100%; }
     .name { font-size: 32px; }
-    .player-slot { width: 100%; }
     .wazos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; padding: 40px 16px 0; }
     .wazo-card { width: 100%; height: 56vw; max-height: 317px; }
     .site-privacy { left: 20px; bottom: 24px; }
@@ -259,7 +217,7 @@
 </svg>
 
 <nav>
-  <a class="nav-back" href="index.html" id="back">Back</a>
+  <a class="nav-back" href="home.html" id="back">Back</a>
   <a class="nav-profile" href="profile.html" aria-current="page">Profile</a>
 
   <label class="mode">
@@ -279,28 +237,15 @@
 
   <div class="top">
     <div class="who">
-      <input class="name" id="name" type="text" placeholder="Radthegoat" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Username">
+      <input class="name" id="name" type="text" placeholder="Username" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Username">
       <input class="affirm" id="affirmation" type="text" placeholder="Affirmation" maxlength="70" autocomplete="off" aria-label="Affirmation">
     </div>
 
-    <div class="player-slot" id="playerSlot"><div class="player" id="player">
-      <div class="player-head">
-        <button class="player-toggle" id="playerToggle" type="button" aria-expanded="false" aria-controls="playerList" aria-label="Playlist">
-          <span class="now" id="now"></span><i class="chev" aria-hidden="true"></i>
-        </button>
-        <button class="ctl play" id="play" type="button" aria-label="Play playlist">
-          <span class="ico i-play"><img src="assets/profile-player-icons.png" alt=""></span>
-        </button>
-        <button class="ctl stop" id="stop" type="button" aria-label="Stop">
-          <span class="ico i-stop"><img src="assets/profile-player-icons.png" alt=""></span>
-        </button>
-      </div>
-      <div class="player-list" id="playerList" role="group" aria-label="Playlist songs"></div>
-    </div></div>
   </div>
 
   <div class="wazos" id="wazos"></div>
-  <input type="file" id="songFile" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac" multiple hidden>
+  <button class="rm-wazo" id="rmWazo" type="button" aria-pressed="false" aria-label="Delete a wazo"><img src="assets/lens-plus.svg" alt="" width="46" height="45"><span aria-hidden="true">−</span></button>
+  <span class="rm-hint" id="rmHint" aria-live="polite">Tap the wazo you want to delete</span>
   <button class="add-wazo" id="addWazo" type="button" aria-label="Add a wazo"><img src="assets/lens-plus.svg" alt="" width="46" height="45"><span aria-hidden="true">+</span></button>
 </main>
 
@@ -323,9 +268,8 @@
   const KEY = 'mawazo-profile';
   const DEFAULTS = () => ({
     name: '', affirmation: '', wazo: ['', '', '', ''],
-    songs: ['THE INTERNET: HOLD ON', 'DRAKE: A KEEPER', 'KENDRICK LAMAR: MAN AT THE GARDEN', '', '', '', ''],
     saved: {}, // ideas saved from the board: { wazoIndex: [{ src, alt, href, credit }] }
-    files: [] // true at index i when song i is a music file the person added
+    deleted: {} // wazo slots that were removed: { wazoIndex: true }
   });
   let st = DEFAULTS();
   try { st = Object.assign(DEFAULTS(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* first visit or blocked storage */ }
@@ -411,8 +355,13 @@
     card.innerHTML = '<span>Add Cover Photo</span>';
     const cnt = document.createElement('button');
     cnt.className = 'wazo-count'; cnt.type = 'button'; cnt.hidden = true;
-    cnt.addEventListener('click', () => openIdeas(id));
+    cnt.addEventListener('click', () => { location.href = 'board.html?wazo=' + id; }); // opens in the same view as the results
     fig.append(inp, card, cnt);
+    fig.addEventListener('click', e => { // in delete mode a tap highlights the wazo instead of opening its photo picker
+      if (!panel.classList.contains('deleting')) return;
+      e.stopPropagation(); e.preventDefault(); pick(id);
+    }, true);
+    fig.hidden = !!st.deleted[id];
     bindPhoto('wazo' + id, card, card, 700);
     return fig;
   }
@@ -429,35 +378,6 @@
   }
   const refreshAll = () => { for (let i = 0; i < wazosEl.children.length; i++) refreshWazo(i); };
 
-  // Viewing the ideas saved in a wazo
-  const modal = document.createElement('div');
-  modal.className = 'ideas-modal'; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
-  modal.innerHTML = '<div class="ideas-card"><header><b></b><button class="ideas-close" type="button" aria-label="Close">\u2715</button></header><div class="ideas-grid"></div></div>';
-  document.body.appendChild(modal);
-  let openId = -1;
-  function renderIdeas() {
-    const list = st.saved[openId] || [], grid = modal.querySelector('.ideas-grid');
-    modal.querySelector('b').textContent = (st.wazo[openId] || '').trim() || 'Untitled wazo';
-    grid.innerHTML = '';
-    list.forEach((it, k) => {
-      const d = document.createElement('div'); d.className = 'idea';
-      const a = document.createElement('a'); a.target = '_blank'; a.rel = 'noopener';
-      if (it.href && /^https?:/i.test(it.href)) a.href = it.href; else a.removeAttribute('href');
-      const im = new Image(); im.src = it.src; im.alt = it.alt || ''; a.appendChild(im);
-      const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Remove from this wazo'); x.textContent = '\u2715';
-      x.addEventListener('click', () => {
-        list.splice(k, 1); st.saved[openId] = list; save(); refreshWazo(openId);
-        if (list.length) renderIdeas(); else closeIdeas();
-      });
-      d.append(a, x); grid.appendChild(d);
-    });
-  }
-  function openIdeas(id) { openId = id; renderIdeas(); modal.classList.add('show'); modal.querySelector('.ideas-close').focus(); }
-  function closeIdeas() { modal.classList.remove('show'); openId = -1; }
-  modal.querySelector('.ideas-close').addEventListener('click', closeIdeas);
-  modal.addEventListener('click', e => { if (e.target === modal) closeIdeas(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && openId >= 0) closeIdeas(); });
-
   // The board saves into the same storage: pick up new ideas and wazos when this page is shown or storage changes.
   function syncExternal() {
     let o = null;
@@ -470,16 +390,50 @@
         st.wazo[i] = n; const inp = wazosEl.children[i].querySelector('.wazo-name'); if (document.activeElement !== inp) inp.value = n;
       }
     });
+    st.deleted = (o.deleted && typeof o.deleted === 'object') ? o.deleted : {};
+    for (let i = 0; i < wazosEl.children.length; i++) wazosEl.children[i].hidden = !!st.deleted[i];
     refreshAll();
-    if (openId >= 0) renderIdeas();
   }
   addEventListener('storage', e => { if (e.key === KEY) syncExternal(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncExternal(); });
   addEventListener('pageshow', e => { if (e.persisted) syncExternal(); });
   for (let id = 0; id < Math.max(4, st.wazo.length); id++) wazosEl.appendChild(makeWazo(id));
   refreshAll();
+  // "-" starts delete mode: tap a wazo to highlight it, then tap "-" again to delete it
+  const panel = document.querySelector('.panel'), rmBtn = document.getElementById('rmWazo'), rmHint = document.getElementById('rmHint');
+  const visibleWazos = () => [...wazosEl.children].filter(f => !f.hidden).length;
+  let picked = -1;
+  function pick(id) {
+    picked = picked === id ? -1 : id;
+    [...wazosEl.children].forEach((f, i) => f.classList.toggle('picked', i === picked));
+    rmBtn.classList.toggle('armed', picked >= 0);
+    rmHint.textContent = picked >= 0 ? 'Now tap \u2212 to delete it' : 'Tap the wazo you want to delete';
+  }
+  function setDeleting(on) {
+    panel.classList.toggle('deleting', on); rmBtn.setAttribute('aria-pressed', on);
+    picked = -1; [...wazosEl.children].forEach(f => f.classList.remove('picked')); rmBtn.classList.remove('armed');
+    rmHint.textContent = 'Tap the wazo you want to delete';
+  }
+  rmBtn.addEventListener('click', () => {
+    if (!panel.classList.contains('deleting')) { if (visibleWazos()) setDeleting(true); }
+    else if (picked >= 0) deleteWazo(picked);
+    else setDeleting(false);
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape') setDeleting(false); });
+  function deleteWazo(id) {
+    const fig = wazosEl.children[id]; if (!fig) return;
+    const name = (st.wazo[id] || '').trim(), n = (st.saved[id] || []).length, photo = fig.querySelector('.wazo-card').classList.contains('has-img');
+    if ((name || n || photo) && !confirm('Delete "' + (name || 'this wazo') + '"' + (n ? ' and its ' + n + (n === 1 ? ' idea' : ' ideas') : '') + '?')) return;
+    st.deleted[id] = true; st.wazo[id] = ''; delete st.saved[id]; delImg('wazo' + id); save();
+    const done = () => { fig.hidden = true; fig.classList.remove('picked'); if (!visibleWazos()) setDeleting(false); };
+    picked = -1; rmBtn.classList.remove('armed'); rmHint.textContent = 'Tap the wazo you want to delete';
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) done();
+    else fig.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.92)' }], { duration: 240, easing: 'ease-in' }).onfinish = done;
+  }
+
   document.getElementById('addWazo').addEventListener('click', () => {
-    if (st.wazo.length >= 40) return;
+    setDeleting(false);
+    if (st.wazo.length >= 60) return;
     const id = st.wazo.length;
     st.wazo.push(''); save();
     const fig = makeWazo(id);
@@ -489,146 +443,6 @@
     fig.querySelector('.wazo-name').focus({ preventScroll: true });
   });
 
-  // ---------- Playlist dropdown ----------
-  const player = document.getElementById('player'), list = document.getElementById('playerList'), toggle = document.getElementById('playerToggle');
-  const nowEl = document.getElementById('now');
-  const rows = [];
-  const addSong = document.createElement('button');
-  addSong.className = 'add-song'; addSong.type = 'button'; addSong.tabIndex = -1; addSong.textContent = '+ Add music file';
-  function makeRow(i) {
-    const r = document.createElement('input');
-    r.className = 'song'; r.type = 'text'; r.value = st.songs[i] || ''; r.maxLength = 60; r.autocomplete = 'off';
-    r.setAttribute('aria-label', 'Song ' + (i + 1));
-    r.tabIndex = player.classList.contains('open') ? 0 : -1;
-    r.readOnly = !!r.value.trim(); // filled rows play on click; double-click (or F2) to edit
-    r.addEventListener('input', () => { st.songs[i] = r.value; if (!st.files[i]) previews.delete(i); save(); });
-    r.addEventListener('click', () => { if (r.readOnly && !(cur === i && state === 'playing')) playFrom(i, true); });
-    r.addEventListener('dblclick', () => { if (r.readOnly) { r.readOnly = false; r.select(); } });
-    r.addEventListener('blur', () => {
-      if (r.value.trim()) { r.readOnly = true; return; }
-      if (st.files[i]) dropFile(i); // clearing a file song's name removes the file
-    });
-    r.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { if (r.readOnly) playFrom(i, true); else r.blur(); }
-      else if (e.key === 'F2' && r.readOnly) { r.readOnly = false; r.select(); }
-    });
-    list.insertBefore(r, addSong);
-    rows[i] = r;
-    return r;
-  }
-  list.appendChild(addSong);
-  st.songs.forEach((_, i) => makeRow(i));
-  toggle.addEventListener('click', () => {
-    const open = player.classList.toggle('open');
-    toggle.setAttribute('aria-expanded', open);
-    rows.forEach(r => r.tabIndex = open ? 0 : -1);
-    addSong.tabIndex = open ? 0 : -1;
-  });
-
-  // Pin the player bar to the top of the window once it scrolls out of view (and fold the list away)
-  const slot = document.getElementById('playerSlot');
-  function placePlayer() {
-    const r = slot.getBoundingClientRect(), pin = r.top < 3;
-    if (pin && !player.classList.contains('pinned') && player.classList.contains('open')) toggle.click();
-    player.classList.toggle('pinned', pin);
-    player.style.left = pin ? r.left + 'px' : ''; player.style.width = pin ? r.width + 'px' : '';
-  }
-  addEventListener('scroll', placePlayer, { passive: true });
-  addEventListener('resize', placePlayer);
-  placePlayer();
-
-  // Music files people add stay on their device (IndexedDB) and play straight from there.
-  const songFile = document.getElementById('songFile');
-  const MAX_SONG = 80 * 1024 * 1024, MAX_ROWS = 100;
-  function dropFile(i) {
-    st.files[i] = false; st.songs[i] = '';
-    const u = previews.get(i); if (u) URL.revokeObjectURL(u);
-    previews.delete(i); delImg('song' + i); save();
-    if (cur === i) stopAll();
-  }
-  addSong.addEventListener('click', () => songFile.click());
-  songFile.addEventListener('change', async () => {
-    const picked = [...songFile.files]; songFile.value = '';
-    let added = null, skipped = 0;
-    for (const f of picked) {
-      if ((f.type && !f.type.startsWith('audio/')) || f.size > MAX_SONG) { skipped++; continue; }
-      let i = rows.findIndex((r, k) => !r.value.trim() && !st.files[k]);
-      if (i < 0) { if (rows.length >= MAX_ROWS) { skipped++; continue; } i = rows.length; st.songs[i] = ''; makeRow(i); }
-      await putImg('song' + i, f);
-      st.files[i] = true; previews.delete(i);
-      st.songs[i] = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 60).toUpperCase();
-      rows[i].value = st.songs[i]; rows[i].readOnly = true;
-      if (added === null) added = i;
-    }
-    save();
-    if (added !== null) rows[added].scrollIntoView({ block: 'nearest' });
-    if (skipped) { nowEl.textContent = skipped + ' file' + (skipped > 1 ? 's' : '') + ' skipped (audio only, 80 MB max)'; setTimeout(() => { if (state === 'stopped') nowEl.textContent = ''; }, 3000); }
-  });
-
-  // Play uses each song's 30-second preview from Apple's public iTunes Search (the typed "artist: song" is what gets searched).
-  const audio = new Audio();
-  const previews = new Map();
-  let cur = -1, state = 'stopped', token = 0;
-  const filled = () => rows.map((r, i) => r.value.trim() ? i : -1).filter(i => i >= 0);
-  async function previewFor(i) {
-    if (previews.has(i)) return previews.get(i);
-    if (st.files[i]) { // a music file the person added
-      const blob = await getImg('song' + i);
-      const u = blob ? URL.createObjectURL(blob) : null;
-      previews.set(i, u); return u;
-    }
-    const q = rows[i].value.replace(/:/g, ' ').replace(/\s+/g, ' ').trim();
-    let url = null;
-    try {
-      const r = await fetch('https://itunes.apple.com/search?' + new URLSearchParams({ term: q, media: 'music', entity: 'song', limit: '1' }));
-      const j = await r.json();
-      url = (j.results && j.results[0] && j.results[0].previewUrl) || null;
-    } catch (e) { /* offline or blocked: treated as not found */ }
-    previews.set(i, url);
-    return url;
-  }
-  function mark(i) {
-    rows.forEach((r, k) => r.classList.toggle('playing', k === i && state === 'playing'));
-    nowEl.textContent = i >= 0 && state !== 'stopped' ? rows[i].value : '';
-  }
-  function flash(k) {
-    rows[k].classList.add('nofind'); nowEl.textContent = 'No preview found';
-    setTimeout(() => { rows[k].classList.remove('nofind'); if (state === 'stopped') nowEl.textContent = ''; }, 2000);
-  }
-  // strict: play exactly song i (clicked); otherwise play the first song from i that has a preview
-  async function playFrom(i, strict) {
-    const mine = ++token, order = strict ? [i] : filled().filter(k => k >= i);
-    state = 'loading'; audio.pause();
-    for (const k of order) {
-      rows[k].classList.add('loading');
-      const url = await previewFor(k);
-      rows[k].classList.remove('loading');
-      if (mine !== token) return;
-      if (!url) continue;
-      cur = k; audio.src = url; state = 'playing';
-      try { await audio.play(); } catch (e) { if (mine === token) stopAll(); return; }
-      if (mine !== token) return;
-      mark(k); return;
-    }
-    stopAll();
-    if (strict) flash(i);
-  }
-  function stopAll() { token++; audio.pause(); audio.removeAttribute('src'); cur = -1; state = 'stopped'; rows.forEach(r => r.classList.remove('playing', 'loading')); mark(-1); }
-  function skip() {
-    const f = filled(); if (!f.length) return;
-    const next = f.find(k => k > cur);
-    playFrom(next === undefined ? f[0] : next, false);
-  }
-  audio.addEventListener('ended', () => { const f = filled().filter(k => k > cur); if (f.length) playFrom(f[0], false); else stopAll(); });
-  const playBtn = document.getElementById('play');
-  playBtn.addEventListener('click', () => {
-    if (state === 'loading') return;
-    if (state === 'playing') { audio.pause(); state = 'paused'; mark(cur); }
-    else if (state === 'paused') { audio.play(); state = 'playing'; mark(cur); }
-    else playFrom(0, false);
-  });
-  playBtn.addEventListener('dblclick', skip); // double-click Play = next song
-  document.getElementById('stop').addEventListener('click', stopAll);
 </script>
 </body>
 </html>

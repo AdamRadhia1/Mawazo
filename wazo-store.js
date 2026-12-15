@@ -10,6 +10,7 @@
     if (!Array.isArray(o.wazo)) o.wazo = ['', '', '', ''];
     while (o.wazo.length < 4) o.wazo.push('');
     if (!o.saved || typeof o.saved !== 'object') o.saved = {};
+    if (!o.deleted || typeof o.deleted !== 'object') o.deleted = {};
     return (memo = o);
   }
   function write() {
@@ -24,6 +25,7 @@
     list() {
       const o = load(), out = [];
       o.wazo.forEach((name, id) => {
+        if (o.deleted[id]) return;
         const it = items(id), n = (name || '').trim();
         if (n || it.length) out.push({ id, name: n || 'Untitled wazo', count: it.length, thumb: it[0] ? it[0].src : '' });
       });
@@ -32,6 +34,15 @@
     last() { // the folder the "+" saves to by default
       const l = this.list(), o = load();
       return l.find(w => w.id === o.lastWazo) || l[0] || null;
+    },
+    get(id) { // what is saved in one wazo, newest first
+      const o = load(), n = (o.wazo[id] || '').trim();
+      return o.deleted[id] ? null : { id, name: n || 'Untitled wazo', items: items(id).slice() };
+    },
+    remove(id, src) {
+      const o = load();
+      o.saved[id] = items(id).filter(i => i.src !== src);
+      return write();
     },
     has(id, src) { return items(id).some(i => i.src === src); },
     add(id, d) {
@@ -42,11 +53,11 @@
       o.lastWazo = id;
       return write() ? 'added' : 'error';
     },
-    create(name) { // uses the first empty "Name Wazo" slot, otherwise adds a new one
+    create(name) { // uses the first empty "Name Wazo" slot, otherwise adds a new one; no name given -> "Wazo N"
       const o = load();
-      let id = o.wazo.findIndex((n, k) => !(n || '').trim() && !items(k).length);
-      if (id < 0) { if (o.wazo.length >= 40) return -1; id = o.wazo.length; o.wazo.push(''); }
-      o.wazo[id] = name.trim().slice(0, 30);
+      let id = o.wazo.findIndex((n, k) => !o.deleted[k] && !(n || '').trim() && !items(k).length);
+      if (id < 0) { if (o.wazo.length >= 60) return -1; id = o.wazo.length; o.wazo.push(''); }
+      o.wazo[id] = (name || '').trim().slice(0, 30) || 'Wazo ' + (id + 1);
       return write() ? id : -1;
     }
   };

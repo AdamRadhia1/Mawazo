@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>if (window.top === window) location.replace('index.html#' + location.pathname.split('/').pop() + location.search);</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mawazo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Intel+One+Mono:wght@700&family=Krona+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://use.typekit.net/fxi2hax.css">
+<style>
+  /* Gear Wide Bold: uses an installed copy, or drop the font file next to this page as fonts/GearWide-Bold.woff2 */
+  @font-face {
+    font-family: "Gear Wide";
+    font-weight: 700;
+    src: local("Gear Wide Bold"), local("GearWide-Bold"), local("Gear Wide"),
+         url("fonts/GearWide-Bold.woff2") format("woff2"),
+         url("fonts/GearWide-Bold.otf") format("opentype");
+  }
+  :root {
+    --bg-top: #000000;
+    --bg-bottom: #482b2b;
+    --fg: #ffffff;
+    --toggle-track: #5a3f3f;
+    --input-bg: #ffffff;
+    --placeholder: #9b8585;
+    --orb-center: #E96467;
+    --orb-edge: #CCE018;
+  }
+  body.light {
+    --bg-top: #fff6f0;
+    --bg-bottom: #f1c9c4;
+    --fg: #1a0f0f;
+    --toggle-track: #c9a9a6;
+    --input-bg: #ffffff;
+    --placeholder: #9b8585;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { min-height: 100%; }
+
+  body {
+    min-height: 100vh;
+    font-family: "Intel One Mono", ui-monospace, Menlo, monospace;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--fg);
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%) fixed;
+    transition: color .3s;
+    overflow-x: hidden;
+  }
+
+  /* ---------- Nav ---------- */
+  body { position: relative; }
+  nav {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 100%;
+    pointer-events: none;
+    font-size: 11px;
+    letter-spacing: .04em;
+  }
+  nav a, nav button, nav label {
+    pointer-events: auto;
+    position: absolute;
+    top: 170px;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    line-height: 18px;
+  }
+  nav a:hover, nav button:hover { opacity: .65; }
+  .nav-profile { left: 34px; }
+  .nav-shuffle { left: 160px; }
+  .nav-about   { right: 40px; }
+  .mode {
+    right: 201px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .switch {
+    position: relative;
+    width: 71px; height: 23px;
+    border-radius: 12px;
+    background: var(--toggle-track);
+    transition: background .3s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 1px; left: 0;
+    width: 32px; height: 21px;
+    border-radius: 11px;
+    background: #fff;
+    transition: transform .3s;
+  }
+  body.light .switch::after { transform: translateX(39px); }
+  .mode input { position: absolute; opacity: 0; pointer-events: none; }
+
+  /* ---------- Hero ---------- */
+  main {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 159px;
+    padding-bottom: 120px;
+  }
+
+  .orb {
+    width: 312px; height: 312px;
+    border-radius: 50%;
+    background: radial-gradient(circle closest-side at center,
+      var(--orb-center) 0%,
+      var(--orb-center) 29%,
+      var(--orb-edge) 100%);
+    transition: background .6s;
+    flex-shrink: 0;
+    position: relative;
+  }
+  /* Dizzy effect: ghost copies of the orb orbit at different speeds while the orb sways. */
+  .orb .ghost {
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    background: inherit;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .5s;
+  }
+  .orb.spinning { animation: orb-woozy 1.6s ease-in-out infinite; }
+  .orb.spinning .ghost {
+    opacity: .5;
+    animation: ghost-orbit var(--dur) linear infinite var(--dir, normal);
+  }
+  @keyframes ghost-orbit {
+    from { transform: rotate(0deg)   translateX(var(--r)) rotate(0deg)    scale(var(--s)); }
+    50%  { transform: rotate(180deg) translateX(calc(var(--r) * .4)) rotate(-180deg) scale(calc(var(--s) * 1.12)); }
+    to   { transform: rotate(360deg) translateX(var(--r)) rotate(-360deg) scale(var(--s)); }
+  }
+  @keyframes orb-woozy {
+    0%   { transform: rotate(0deg)   scale(1);    filter: hue-rotate(0deg)   blur(0px); }
+    25%  { transform: rotate(-9deg)  scale(1.05); filter: hue-rotate(30deg)  blur(1.5px); }
+    50%  { transform: rotate(0deg)   scale(.97);  filter: hue-rotate(0deg)   blur(0px); }
+    75%  { transform: rotate(9deg)   scale(1.05); filter: hue-rotate(-30deg) blur(1.5px); }
+    100% { transform: rotate(0deg)   scale(1);    filter: hue-rotate(0deg)   blur(0px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .orb.spinning, .orb.spinning .ghost { animation-duration: 4s; }
+  }
+
+  .thought {
+    margin-top: 87px;
+    width: 312px; height: 62px;
+    border-radius: 16px;
+    background: var(--input-bg);
+    display: flex; align-items: center;
+    padding: 0 20px;
+  }
+  .thought input {
+    width: 100%;
+    border: 0; outline: 0; background: transparent;
+    font: inherit;
+    font-size: 14px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #2a1a1a;
+  }
+  .thought input::placeholder { color: var(--placeholder); opacity: 1; }
+
+  .wordmark {
+    margin-top: 94px;
+    width: min(862px, 86vw);
+    height: auto;
+    display: block;
+    fill: var(--fg);
+  }
+  .wordmark text {
+    font-family: "gear-wide", "Gear Wide", "Krona One", sans-serif;
+    font-weight: 700;
+    font-style: normal;
+  }
+
+  .site-privacy {
+    position: absolute;
+    left: 34px; bottom: 36px;
+    color: inherit;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .site-privacy:hover { opacity: .65; }
+
+  /* "+" scan button, to the right of the thought box */
+  .thought { position: relative; }
+  .scan {
+    position: absolute;
+    left: calc(100% + 12px); top: 0;
+    width: 62px; height: 62px;
+    border: 0; border-radius: 16px;
+    background: var(--input-bg);
+    cursor: pointer;
+  }
+  .scan::before, .scan::after {
+    content: ""; position: absolute; top: 50%; left: 50%;
+    background: #2a1a1a; border-radius: 2px;
+    transform: translate(-50%, -50%);
+  }
+  .scan::before { width: 22px; height: 6px; }
+  .scan::after  { width: 6px; height: 22px; }
+  .scan:hover { opacity: .8; }
+  .scan:disabled { opacity: .5; cursor: progress; }
+  .scan-status {
+    height: 0; margin: 0; position: relative; top: 14px;
+    font-size: 10px; letter-spacing: .06em; text-align: center;
+    max-width: min(420px, 86vw);
+  }
+
+  .scan-status .chips { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 12px; }
+  .scan-status .lead { opacity: .6; }
+  .chip, .forget {
+    background: none; border: 0; padding: 0; cursor: pointer;
+    color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit;
+  }
+  .chip { text-decoration: underline; text-underline-offset: 3px; }
+  .chip:hover, .forget:hover { opacity: .65; }
+  .forget { opacity: .45; }
+
+  .tagline {
+    margin-top: 28px;
+    font-size: 11px;
+    letter-spacing: .06em;
+    text-align: center;
+  }
+
+  @media (max-width: 760px) {
+    nav a, nav button, nav label { top: 28px; }
+    .nav-profile { left: 20px; }
+    .nav-shuffle { left: 100px; }
+    .nav-about   { right: 20px; top: 64px; }
+    .site-privacy { left: 20px; bottom: 24px; }
+    .mode        { right: 20px; }
+    main { padding-top: 120px; }
+    .orb { width: 240px; height: 240px; }
+    .thought { margin-top: 56px; width: min(312px, 86vw); }
+    .scan { left: auto; right: 0; top: calc(100% + 10px); width: 44px; height: 44px; }
+    .scan-status { top: 64px; }
+    .wordmark { margin-top: 64px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-profile" href="profile.html">Profile</a>
+  <button class="nav-shuffle" id="shuffle" type="button">Shuffle</button>
+
+  <label class="mode">
+    <span>Dark mode</span>
+    <input type="checkbox" id="mode" checked aria-label="Dark mode">
+    <span class="switch" aria-hidden="true"></span>
+  </label>
+  <a class="nav-about" href="#about">About Mawazo</a>
+</nav>
+
+<a class="site-privacy" href="privacy.html">Privacy Policy</a>
+
+
+<main>
+  <div class="orb" id="orb" aria-hidden="true">
+    <span class="ghost" style="--r:46px;--s:1;--dur:1.1s"></span>
+    <span class="ghost" style="--r:70px;--s:.92;--dur:1.7s;--dir:reverse"></span>
+    <span class="ghost" style="--r:28px;--s:1.06;--dur:.8s"></span>
+    <span class="ghost" style="--r:90px;--s:.85;--dur:2.3s;--dir:reverse"></span>
+  </div>
+
+  <form class="thought" id="thought">
+    <input type="text" id="idea" placeholder="What are you thinking?" aria-label="What are you thinking?">
+    <button class="scan" id="scan" type="button" aria-label="Scan an image to find similar ideas" title="Scan an image to find similar ideas"></button>
+    <input type="file" id="scanFile" accept="image/*" hidden>
+  </form>
+  <p class="scan-status" id="scanStatus" role="status" aria-live="polite"></p>
+
+  <h1 style="margin:0">
+    <svg class="wordmark" viewBox="0 0 862 88" role="img" aria-label="Mawazo">
+      <text x="0" y="88" font-size="122" textLength="862" lengthAdjust="spacingAndGlyphs">MAWAZO</text>
+    </svg>
+  </h1>
+  <p class="tagline">To alleviate creative blocks</p>
+</main>
+
+<script src="taste.js"></script>
+<script>
+  const body = document.body;
+  const mode = document.getElementById('mode');
+  mode.addEventListener('change', () => body.classList.toggle('light', !mode.checked));
+
+  document.getElementById('thought').addEventListener('submit', e => {
+    e.preventDefault();
+    if (submitting) return;
+    submitting = true;
+    const v = document.getElementById('idea').value.trim();
+    if (v) sessionStorage.setItem('mawazo-idea', v);
+    // Spin the orb while "generating", then head to the board.
+    document.getElementById('orb').classList.add('spinning');
+    document.getElementById('idea').blur();
+    setTimeout(() => { location.href = 'board.html'; }, 2000);
+  });
+  let submitting = false;
+
+  // ---- "+" scan: describe an uploaded image in keywords, entirely in the browser (nothing is uploaded) ----
+  const LABELS = ['portrait','landscape','street photography','architecture','interior design','fashion','food','flowers','botanical','animals','ocean','mountains','forest','desert','city at night','sunset','sky and clouds','snow','rain','water reflection',
+    'vintage','retro','futuristic','minimalist','maximalist','cottagecore','dark academia','grunge','y2k','brutalist','art deco','art nouveau','bauhaus','baroque','surreal','abstract','psychedelic','gothic','boho','scandinavian','japanese','mid-century modern','cyberpunk','vaporwave','noir',
+    'film grain','polaroid','black and white','long exposure','macro','double exposure','neon lights','soft focus','high contrast','pastel','warm light','golden hour','moody','dreamy','nostalgic','cozy','serene','dramatic','playful','melancholy','energetic','elegant','raw','whimsical',
+    'oil painting','watercolor','ink drawing','pencil sketch','collage','digital art','illustration','sculpture','ceramics','textile','embroidery','woodcut print','poster design','typography','graffiti','mural','photograph','pattern','geometric shapes','texture',
+    'red','orange','yellow','green','blue','purple','pink','brown','monochrome','earth tones','vibrant colors','muted colors','gold','silver',
+    'music','dance','books','coffee','plants','jewelry','furniture','car','bicycle','boat','train','bridge','garden','kitchen','bedroom','cafe','market','museum','temple','ruins','lighthouse','space','planets','stars','moon','galaxy','windows','doors','stairs','shadows','mirrors','hands','eyes','crowd','children','elderly person'];
+  const scanBtn = document.getElementById('scan'), scanFile = document.getElementById('scanFile'), scanStatus = document.getElementById('scanStatus');
+  // Idle line under the box: this device's taste (learned from past scans) and what's popular with everyone.
+  function chipRow(label, terms) {
+    const row = document.createElement('div');
+    row.className = 'chips';
+    const lead = document.createElement('span');
+    lead.className = 'lead'; lead.textContent = label;
+    row.appendChild(lead);
+    terms.forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = t;
+      b.addEventListener('click', () => { document.getElementById('idea').value = t; document.getElementById('thought').requestSubmit(); });
+      row.appendChild(b);
+    });
+    return row;
+  }
+  async function renderTaste() {
+    const mine = Mawazo.topTaste(4);
+    const trending = (await Mawazo.trending(4)).filter(t => !mine.includes(t));
+    if (scanFile.disabled || scanBtn.disabled || scanStatus.dataset.busy) return;
+    scanStatus.textContent = '';
+    if (mine.length) {
+      const row = chipRow('Your taste', mine);
+      const f = document.createElement('button');
+      f.type = 'button'; f.className = 'forget'; f.textContent = 'forget';
+      f.title = 'Forget what this device has learned';
+      f.addEventListener('click', () => { Mawazo.forget(); renderTaste(); });
+      row.appendChild(f);
+      scanStatus.appendChild(row);
+    }
+    if (trending.length) scanStatus.appendChild(chipRow('Trending', trending));
+  }
+  renderTaste();
+  scanBtn.addEventListener('click', () => scanFile.click());
+  scanFile.addEventListener('change', async () => {
+    const file = scanFile.files[0];
+    scanFile.value = '';
+    if (!file || submitting) return;
+    scanBtn.disabled = true;
+    scanStatus.dataset.busy = '1';
+    scanStatus.textContent = 'Loading the scanner… the first time takes a minute. Your image stays on your device.';
+    try {
+      const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
+      const clip = await pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32');
+      scanStatus.textContent = 'Looking at your image…';
+      const url = URL.createObjectURL(file);
+      const out = await clip(url, LABELS);
+      URL.revokeObjectURL(url);
+      const words = out.slice(0, 3).map(o => o.label);
+      Mawazo.recordScan(words); // the site learns from this scan (keywords only, never the image)
+      scanStatus.textContent = 'Found: ' + words.join(', ');
+      document.getElementById('idea').value = words.join(' ');
+      document.getElementById('thought').requestSubmit();
+    } catch (e) {
+      console.error(e);
+      scanStatus.textContent = "Couldn't scan that image. Try a different one, or type your idea.";
+    } finally { scanBtn.disabled = false; delete scanStatus.dataset.busy; }
+  });
+
+  const palettes = [
+    ['#E96467', '#CCE018'],
+    ['#7b5cff', '#2ee6c4'],
+    ['#ff8a3d', '#e83d84'],
+    ['#4aa8ff', '#d4f23a'],
+    ['#ff5c8a', '#ffd23f']
+  ];
+  let i = 0;
+  document.getElementById('shuffle').addEventListener('click', () => {
+    i = (i + 1) % palettes.length;
+    body.style.setProperty('--orb-center', palettes[i][0]);
+    body.style.setProperty('--orb-edge', palettes[i][1]);
+  });
+</script>
+</body>
+</html>

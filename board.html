@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>if (window.top === window) location.replace('index.html#' + location.pathname.split('/').pop() + location.search);</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mawazo — Board</title>
@@ -124,6 +125,8 @@
     color: #1a0f0f;
   }
 
+  .wazo-title { margin: 0 0 20px; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+  .wazo-title small { font-size: 13px; opacity: .55; margin-left: 10px; text-transform: none; }
   .notes {
     display: grid;
     grid-template-columns: repeat(auto-fill, 244px);
@@ -292,7 +295,7 @@
 </svg>
 
 <nav>
-  <a class="nav-back" href="index.html">Back</a>
+  <a class="nav-back" href="home.html">Back</a>
   <a class="nav-profile" href="profile.html">Profile</a>
   <button class="nav-reshuffle" type="button" id="reshuffle">Reshuffle</button>
 
@@ -305,6 +308,7 @@
 </nav>
 
 <section class="panel" aria-label="Ideas board">
+  <h1 class="wazo-title" id="wazoTitle" hidden></h1>
   <div class="notes" id="notes"></div>
 </section>
 
@@ -432,7 +436,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     wrap.classList.toggle('has-wz', !!w);
     if (w) pill.firstChild.textContent = w.name;
   }
-  function refreshPills() { document.querySelectorAll('.pic').forEach(refreshPill); }
+  function refreshPills() { document.querySelectorAll('.pic').forEach(w => { if (w.querySelector('.wz-pill')) refreshPill(w); }); }
   function flashPlus(wrap) {
     const sp = wrap.querySelector('.plus-btn span'); if (!sp) return;
     sp.textContent = '\u2713'; sp.style.fontSize = '24px';
@@ -468,19 +472,12 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     });
     const c = document.createElement('button');
     c.type = 'button'; c.className = 'wz-create';
-    c.innerHTML = '<span class="wz-thumb">+</span><span class="wz-meta"><b>Create wazo</b></span>';
-    c.addEventListener('click', () => {
-      const inp = document.createElement('input');
-      inp.className = 'wz-new'; inp.type = 'text'; inp.maxLength = 30; inp.placeholder = 'Name Wazo'; inp.setAttribute('aria-label', 'New wazo name');
-      c.replaceWith(inp); inp.focus();
-      inp.addEventListener('keydown', e => {
-        if (e.key !== 'Enter') return;
-        const name = inp.value.trim(); if (!name) return;
-        const id = WZ.create(name), t = popFor;
-        closePicker();
-        if (id < 0) { showToast('Could not create that wazo'); return; }
-        saveTo(t, { id, name });
-      });
+    c.innerHTML = '<span class="wz-thumb">+</span><span class="wz-meta"><b>' + (q ? 'Create \u201c' + esc(pop.querySelector('.wz-search').value.trim().slice(0, 30)) + '\u201d' : 'Create wazo') + '</b><small>' + (q ? 'with this name' : 'saves here right away') + '</small></span>';
+    c.addEventListener('click', () => { // no typing needed: it is named "Wazo N" (rename it on your profile), or after what was typed in search
+      const t = popFor, id = WZ.create(pop.querySelector('.wz-search').value);
+      closePicker();
+      if (id < 0) { showToast('Could not create that wazo'); return; }
+      saveTo(t, { id, name: WZ.get(id).name });
     });
     listEl.appendChild(c);
   }
@@ -508,10 +505,10 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
   let sel = null; // the selected tile, if any
 
-  function makeCard({ src, alt, href, credit }) {
+  function makeCard({ src, alt, href, credit, removable }) {
     const wrap = document.createElement('div');
     wrap.className = 'pic';
-    wrap._d = { src, alt, href, credit };
+    wrap._d = { src, alt, href, credit, removable };
     const img = new Image();
     img.alt = alt || '';
     img.draggable = false;
@@ -523,13 +520,19 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     const plus = document.createElement('button');
     plus.type = 'button'; plus.className = 'plus-btn'; plus.setAttribute('aria-label', 'Save this idea');
     plus.innerHTML = '<img src="' + PLUS_SVG + '" alt="" width="33" height="32"><span aria-hidden="true">+</span>';
-    plus.addEventListener('click', e => { e.stopPropagation(); quickSave(wrap); });
-    const pill = document.createElement('button');
-    pill.type = 'button'; pill.className = 'wz-pill'; pill.setAttribute('aria-label', 'Choose which wazo to save to');
-    pill.innerHTML = '<span></span>';
-    pill.addEventListener('click', e => { e.stopPropagation(); openPicker(wrap, pill); });
-    wrap.appendChild(plus); wrap.appendChild(pill);
-    refreshPill(wrap);
+    wrap.appendChild(plus);
+    if (removable) { // inside a wazo the "+" becomes a "-" that takes the idea back out
+      plus.querySelector('span').textContent = '\u2212'; plus.setAttribute('aria-label', 'Remove from this wazo');
+      plus.addEventListener('click', e => { e.stopPropagation(); removeSaved(wrap); });
+    } else {
+      plus.addEventListener('click', e => { e.stopPropagation(); quickSave(wrap); });
+      const pill = document.createElement('button');
+      pill.type = 'button'; pill.className = 'wz-pill'; pill.setAttribute('aria-label', 'Choose which wazo to save to');
+      pill.innerHTML = '<span></span>';
+      pill.addEventListener('click', e => { e.stopPropagation(); openPicker(wrap, pill); });
+      wrap.appendChild(pill);
+      refreshPill(wrap);
+    }
     if (credit) {
       const c = document.createElement('span');
       c.className = 'credit';
@@ -595,7 +598,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     const st = document.createElement('span');
     st.className = 'sel-status'; st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
     bar.appendChild(st);
-    if (d.href) {
+    if (d.href && !d.removable) { // saved ideas stay in this view instead of sending people to the original site
       const a = document.createElement('a');
       a.href = d.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Source ↗';
       a.addEventListener('click', e => e.stopPropagation());
@@ -853,7 +856,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     'film grain','polaroid','black and white','long exposure','macro','double exposure','neon lights','soft focus','high contrast','pastel','warm light','golden hour','moody','dreamy','nostalgic','cozy','serene','dramatic','playful','melancholy','energetic','elegant','raw','whimsical',
     'oil painting','watercolor','ink drawing','pencil sketch','collage','digital art','illustration','sculpture','ceramics','textile','embroidery','woodcut print','poster design','typography','graffiti','mural','photograph','pattern','geometric shapes','texture',
     'red','orange','yellow','green','blue','purple','pink','brown','monochrome','earth tones','vibrant colors','muted colors','gold','silver',
-    'music','dance','books','coffee','plants','jewelry','furniture','car','bicycle','boat','train','bridge','garden','kitchen','bedroom','cafe','market','museum','temple','ruins','lighthouse','space','planets','stars','moon','galaxy','windows','doors','stairs','shadows','mirrors','hands','eyes','crowd','children','elderly person'];  // (same list as index.html)
+    'music','dance','books','coffee','plants','jewelry','furniture','car','bicycle','boat','train','bridge','garden','kitchen','bedroom','cafe','market','museum','temple','ruins','lighthouse','space','planets','stars','moon','galaxy','windows','doors','stairs','shadows','mirrors','hands','eyes','crowd','children','elderly person'];  // (same list as home.html)
   const MAX_HITS = 24, LENS_MIN = 40;
   const lens = { on: false, box: null, r: { x: 0, y: 0, w: 0, h: 0 }, g: null, drag: null, timer: 0, run: 0, hits: [], replaced: false };
 
@@ -1123,7 +1126,36 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     return found;
   }
 
-  if (idea) { startFeed(idea); loadMore(); }
+  // ---- Opening one of your wazos: the saved ideas show up in this same grid, with the same motion ----
+  const viewParam = new URLSearchParams(location.search).get('wazo');
+  const viewId = viewParam !== null && /^\d+$/.test(viewParam) ? +viewParam : -1;
+  function removeSaved(wrap) {
+    WZ.remove(viewId, wrap._d.src);
+    flip(() => {
+      if (sel === wrap) { lensStop(); unmark(wrap); sel = null; }
+      wrap.remove();
+    });
+    refreshTitle();
+  }
+  function refreshTitle() {
+    const w = WZ.get(viewId); if (!w) return;
+    const n = notes.querySelectorAll('.pic:not(.scan-hit)').length;
+    document.getElementById('wazoTitle').innerHTML = esc(w.name) + '<small>' + n + (n === 1 ? ' idea' : ' ideas') + '</small>';
+    if (!n && !notes.querySelector('.pic')) setStatus('Nothing saved here yet. Press + on any image to save it.');
+  }
+  function startWazoView() {
+    document.getElementById('reshuffle').style.display = 'none';
+    const back = document.querySelector('.nav-back'); back.href = 'profile.html';
+    const w = WZ.get(viewId);
+    if (!w) { setStatus("This wazo isn't here anymore."); return; }
+    feed.ended = true; // no endless feed in here, just what was saved
+    document.title = 'Mawazo — ' + w.name;
+    document.getElementById('wazoTitle').hidden = false;
+    w.items.forEach(it => addCard({ src: it.src, alt: it.alt, href: it.href, credit: it.credit, removable: true }));
+    refreshTitle();
+  }
+  if (viewId >= 0) startWazoView();
+  else if (idea) { startFeed(idea); loadMore(); }
 </script>
 </body>
 </html>
