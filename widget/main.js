@@ -120,8 +120,6 @@ function buildMenu() {
     { label: 'Listen in', submenu: [
       { label: 'English', type: 'radio', checked: state.cfg.lang !== 'sw', click: () => { state.cfg.lang = 'en'; saveCfg(); } },
       { label: 'Kiswahili', type: 'radio', checked: state.cfg.lang === 'sw', click: () => { state.cfg.lang = 'sw'; saveCfg(); } }] },
-    { label: 'Her voice', submenu: ['Samantha', 'Tessa', 'Karen', 'Moira'].map(v => ({ label: v === 'Tessa' ? 'Tessa (South African English)' : v, type: 'radio', checked: (state.cfg.voice || 'Samantha') === v,
-        click: () => { state.cfg.voice = v; saveCfg(); state.win && state.win.webContents.send('voice-changed', v); } })) },
     { label: 'Open at login', type: 'checkbox', checked: loginOn(), click: i => setLogin(i.checked) },
     { label: 'Open the website', click: () => shell.openExternal(SITE) },
     { label: 'Ollama model', submenu: (state.models || []).map(m => ({ label: m, type: 'radio', checked: m === state.cfg.model, click: () => { state.cfg.model = m; saveCfg(); } })) },
@@ -201,7 +199,7 @@ ipcMain.handle('ask', async (_e, text) => {
     const reply = IDENTITY_LINES[idCount++ % IDENTITY_LINES.length];
     history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
     state.lastLang = 'en';
-    return { reply, search: '', options: false };
+    return { reply, search: '', options: false, identity: true };
   }
   state.lastLang = 'en';
   let model;
