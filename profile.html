@@ -556,7 +556,7 @@
     menuId = id;
     menu.querySelector('[data-act="photo"]').textContent = card.classList.contains('has-img') ? 'Upload a different photo' : 'Upload a photo';
     menu.querySelector('[data-act="idea"]').hidden = !(st.saved[id] || []).length;
-    menu.querySelector('[data-act="privacy"]').textContent = st.pub[id] ? 'Public: make it private' : 'Private: make it public';
+    menu.querySelector('[data-act="privacy"]').textContent = st.pub[id] ? 'Make private (add the lock)' : 'Make public (remove the lock)';
     menu.hidden = false;
     const r = card.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
     menu.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
@@ -587,18 +587,22 @@
   document.body.appendChild(notice);
   let noticeTimer = 0;
   function tell(msg) { notice.textContent = msg; notice.hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { notice.hidden = true; }, 7000); }
+  // A private wazo wears a lock in the top-left corner of its card, like a private board on Pinterest. A public wazo has none.
+  const LOCK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1a0f0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1" fill="#1a0f0f"/></svg>';
   function paintVis(id) {
     const fig = wazosEl.children[id]; if (!fig) return;
-    let b = fig.querySelector('.wazo-vis');
+    let b = fig.querySelector('.wazo-lock');
     if (!b) {
-      b = document.createElement('span'); b.className = 'wazo-vis';
-      b.style.cssText = 'position:absolute;left:10px;top:44px;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.04em;pointer-events:none;z-index:2';
+      b = document.createElement('span'); b.className = 'wazo-lock'; b.innerHTML = LOCK;
+      b.style.cssText = 'position:absolute;left:14px;top:48px;width:40px;height:40px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.25)';
       fig.appendChild(b);
     }
-    const on = !!st.pub[id] && !st.deleted[id];
-    b.textContent = on ? 'PUBLIC' : 'PRIVATE';
-    b.style.background = on ? '#ff1f6b' : 'rgba(26,15,15,.78)'; b.style.color = '#fff';
-    b.title = on ? 'Its photo is shared with other members and can appear in their search results' : 'Only you can see this wazo';
+    const isPublic = !!st.pub[id] && !st.deleted[id];
+    b.hidden = isPublic; b.style.display = isPublic ? 'none' : 'flex';
+    b.title = 'Private: only you can see this wazo';
+    b.setAttribute('role', 'img'); b.setAttribute('aria-label', 'Private wazo');
+    const card = fig.querySelector('.wazo-card');
+    if (card) card.setAttribute('aria-label', 'Wazo options: change cover photo, make ' + (isPublic ? 'private' : 'public') + ', or delete');
   }
   async function shareWazo(id, blob) {
     blob = blob || await getImg('wazo' + id);
