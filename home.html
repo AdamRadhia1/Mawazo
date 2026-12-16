@@ -8,6 +8,7 @@
 </script>
 <meta charset="UTF-8">
 <script src="nav-trail.js"></script>
+<script src="i18n.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mawazo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -204,6 +205,9 @@
 
   /* Download Mawazo: plain text link, bottom right (mirrors Privacy Policy) */
   .get-widget { position: absolute; right: 34px; bottom: 36px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; font-size: 11px; letter-spacing: .04em; }
+  .gw-row { display: flex; align-items: baseline; gap: 38px; }
+  .get-widget button#gwBtn, .get-widget button#langBtn { font: inherit; font-weight: 700; text-transform: uppercase; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .get-widget button#gwBtn:hover, .get-widget button#langBtn:hover { opacity: .65; }
   .get-widget > button { font: inherit; font-weight: 700; text-transform: uppercase; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
   .get-widget > button:hover { opacity: .65; }
   .gw-box { display: none; width: min(420px, 86vw); padding: 14px; border-radius: 14px; background: var(--input-bg); color: #1a0f0f; text-transform: none; font-weight: 600; line-height: 1.5; letter-spacing: 0; }
@@ -296,7 +300,10 @@
     <code id="gwCmd">curl -fsSL https://adamradhia1.github.io/Mawazo/widget/install.sh | bash</code>
     <button type="button" id="gwCopy">Copy</button>
   </div>
-  <button type="button" id="gwBtn" aria-expanded="false" aria-controls="gwBox">Download Mawazo</button>
+  <div class="gw-row">
+    <button type="button" id="langBtn">Kiswahili</button>
+    <button type="button" id="gwBtn" aria-expanded="false" aria-controls="gwBox">Download Mawazo</button>
+  </div>
 </div>
 
 
@@ -423,6 +430,9 @@
     } finally { scanBtn.disabled = false; delete scanStatus.dataset.busy; }
   });
 
+
+  // Kiswahili / English: i18n.js swaps the words on every page and remembers the choice
+  document.getElementById('langBtn').addEventListener('click', () => MawazoLang.set(MawazoLang.get() === 'sw' ? 'en' : 'sw'));
 
   // Desktop widget: show the install line, and copy it
   document.getElementById('gwBtn').addEventListener('click', e => {
