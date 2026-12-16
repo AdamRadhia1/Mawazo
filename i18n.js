@@ -10,7 +10,7 @@
     // ---- on every page
     ['Profile', 'Wasifu'], ['Shuffle', 'Changanya'], ['Reshuffle', 'Changanya upya'], ['Back', 'Rudi'],
     ['Dark mode', 'Hali ya giza'], ['About Mawazo', 'Kuhusu Mawazo'], ['Privacy Policy', 'Sera ya Faragha'],
-    ['Kiswahili', 'English'], ['Mawazo \u2014 Board', 'Mawazo \u2014 Ubao'],
+    ['Kiswahili', 'English'], ['Add wazo', 'Ongeza wazo'], ['Remove', 'Ondoa'], ['Upload', 'Pakia'], ['Enter', 'Ingiza'], ['Next', 'Endelea'], ['Mawazo \u2014 Board', 'Mawazo \u2014 Ubao'],
     ['Mawazo, main page', 'Mawazo, ukurasa mkuu'], ['Mawazo, back to the main page', 'Mawazo, rudi kwenye ukurasa mkuu'],
     ['Close', 'Funga'], ['View', 'Tazama'], ['Copy', 'Nakili'], ['Copied', 'Imenakiliwa'],
 

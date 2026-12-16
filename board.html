@@ -181,7 +181,7 @@
   .pic.selected .credit { display: none; }
   .pic.lens-on { cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
   .pic > img { -webkit-user-drag: none; }
-  .pic.selected .plus-btn { top: 14px; right: 33px; color: rgba(255,255,255,.48); } /* the picked image's "+" is the softer one in the design */
+  .pic.selected .plus-btn { top: 14px; right: 33px; }
   .sel-close {
     position: absolute; top: 12px; left: 12px; z-index: 3;
     width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(26,15,15,.7); color: #fff;
@@ -221,15 +221,16 @@
   /* The "+" on every card and the selected image: will save an idea to a profile later. For now it only reacts to a press. */
   .plus-btn {
     position: absolute; z-index: 2;
-    width: 33px; height: 32.2254px; padding: 0; border: 0; background: none; cursor: pointer;
-    font-family: inherit; font-weight: 700; font-size: 40px; line-height: 32px; color: #fff; text-align: center;
-    transition: transform .12s ease, filter .12s ease;
+    width: 30px; height: 30px; padding: 0; cursor: pointer;
+    display: grid; place-items: center;
+    border: 1.5px solid #000; border-radius: 50%; background: #b4baf8; /* a lavender circle with a dark outline, like the Add wazo pill */
+    font-family: inherit; font-weight: 700; font-size: 22px; line-height: 1; color: #111; text-align: center;
+    transition: transform .12s ease, filter .12s ease, background .12s ease;
   }
-  .plus-btn img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .plus-btn span { position: relative; display: block; line-height: 32px; margin-top: -1px; }
+  .plus-btn img { display: none; }
+  .plus-btn span { position: relative; display: block; line-height: 1; margin-top: -1px; }
   .pic .plus-btn { top: 8px; right: 8px; }
-  .pic .plus-btn img { opacity: 1; transition: none; object-fit: fill; position: absolute; }
-  .plus-btn:hover { filter: brightness(1.08); }
+  .plus-btn:hover { background: #a3aaf2; filter: none; }
   .plus-btn:active { transform: scale(.82); filter: brightness(.92); }
   .plus-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
 
@@ -290,6 +291,35 @@
     .site-privacy { left: 20px; bottom: 24px; }
   }
   .title-link { color: inherit; text-decoration: none; }
+  @keyframes mdIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes mdOut { from { opacity: 1; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .m-detail, .m-detail.closing { animation: none; } }
+  /* ---------- Phones: two tight columns of rounded pictures, a floating bar underneath ---------- */
+  @media (max-width: 760px) {
+    .panel { min-height: 0; border-radius: 24px 24px 0 0; padding: 10px 6px 28px; }
+    /* two columns the page fills itself (shortest first), so a picture never moves once it is placed */
+    .notes { display: flex; gap: 6px; align-items: flex-start; grid-template-columns: none; justify-content: flex-start; }
+    .mcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+    .pic { height: auto; margin: 0; border-radius: 16px; }
+    .pic > img { height: auto; object-fit: initial; }
+    /* the Add wazo button, as a lavender pill with a dark outline */
+    .wz-pill { left: 8px; right: auto; top: 8px; height: 26px; max-width: calc(100% - 56px); padding: 0 9px; gap: 5px; border: 1.5px solid #000; border-radius: 8px; background: #b4baf8; color: #111; font-size: 11px; text-transform: uppercase; }
+    .wz-pill::after { border-color: #111; width: 5px; height: 5px; }
+    .wz-pill:hover { background: #a3aaf2; }
+    .wazo-head { margin: 4px 8px 12px; }
+    .wazo-title { font-size: 22px; }
+    /* a tapped picture opens at the top, with the rest of the results still underneath */
+    .m-detail { margin: 0 0 12px; animation: mdIn .32s ease both; }
+    .m-detail.closing { animation: mdOut .22s ease both; }
+    .md-img { position: relative; border-radius: 22px; overflow: hidden; background: #d9d9d9; }
+    .md-img img { display: block; width: 100%; height: auto; max-height: 76vh; object-fit: cover; }
+    .md-back { position: absolute; top: 12px; left: 12px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 16px; background: rgba(255,255,255,.88); color: #1a0f0f; cursor: pointer; }
+    .md-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .md-row { display: flex; justify-content: center; padding: 18px 0 8px; }
+    .md-add { display: inline-flex; align-items: center; gap: 10px; padding: 11px 20px; border: 1.5px solid #000; border-radius: 8px; background: #b4baf8; color: #111; font: inherit; font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; cursor: pointer; }
+    .md-add.has-arrow::after { content: ""; width: 7px; height: 7px; border-right: 2.5px solid #111; border-bottom: 2.5px solid #111; transform: translateY(-2px) rotate(45deg); }
+    .md-add:hover { background: #a3aaf2; }
+  }
   .dots i { font-style: normal; animation: dotpulse 1.2s infinite both; }
   .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
   @keyframes dotpulse { 0%, 80%, 100% { opacity: .15; } 40% { opacity: 1; } }
@@ -324,6 +354,7 @@
   <a class="nav-about" href="about.html">About Mawazo</a>
 </nav>
 
+
 <section class="panel" aria-label="Ideas board">
   <div class="wazo-head" id="wazoHead" hidden>
     <h1 class="wazo-title" id="wazoTitle" hidden></h1>
@@ -353,12 +384,13 @@
 
   const notes = document.getElementById('notes');
   document.getElementById('reshuffle').addEventListener('click', () => {
-    const items = [...notes.children];
+    const items = PHONE.matches ? [...notes.querySelectorAll('.pic')] : [...notes.children];
     for (let i = items.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [items[i], items[j]] = [items[j], items[i]];
     }
-    items.forEach(el => notes.appendChild(el));
+    if (PHONE.matches) { mcols().forEach(c => c.replaceChildren()); items.forEach(el => placeMobile(el)); }
+    else items.forEach(el => notes.appendChild(el));
   });
 
   // Carry the idea typed on the landing page into the board's search.
@@ -387,12 +419,12 @@
   function refreshPill(wrap) {
     const w = WZ.last(), pill = wrap.querySelector('.wz-pill');
     wrap.classList.toggle('has-wz', !!w);
-    if (w) pill.firstChild.textContent = w.name;
+    if (w) pill.firstChild.textContent = PHONE.matches ? 'Add wazo' : w.name;
   }
   function refreshPills() { document.querySelectorAll('.pic').forEach(w => { if (w.querySelector('.wz-pill')) refreshPill(w); }); }
   function flashPlus(wrap) {
     const sp = wrap.querySelector('.plus-btn span'); if (!sp) return;
-    sp.textContent = '\u2713'; sp.style.fontSize = '24px';
+    sp.textContent = '\u2713'; sp.style.fontSize = '16px';
     setTimeout(() => { sp.textContent = '+'; sp.style.fontSize = ''; }, 1300);
   }
   function saveTo(wrap, w) {
@@ -462,6 +494,7 @@
   // Clicking a tile selects it: it grows in place (a "genie" expansion) and the other tiles glide out of its way.
   const PLUS_SVG = 'assets/lens-plus.svg', PLUS_SVG_SEL = 'assets/lens-plus-selected.svg';
   const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
+  const PHONE = matchMedia('(max-width: 760px)');
   let sel = null; // the selected tile, if any
 
   function makeCard({ src, alt, href, credit, removable, orig }) {
@@ -471,8 +504,8 @@
     const img = new Image();
     img.alt = alt || '';
     img.draggable = false;
-    img.onload = () => wrap.classList.add('loaded');
-    img.onerror = () => { if (sel === wrap) deselect(); wrap.remove(); };
+    img.onload = () => { wrap.classList.add('loaded'); if (wrap._pend) { const f = wrap._pend; wrap._pend = null; f(); } };
+    img.onerror = () => { if (sel === wrap) deselect(); if (wrap._pend) { wrap._pend = null; pendingCards--; } wrap.remove(); };
     img.src = src;
     wrap.appendChild(img);
     // "+" saves the idea to a wazo (the folder pill next to it picks which one).
@@ -506,11 +539,64 @@
     wrap.addEventListener('dblclick', e => { if (wrap === sel && !e.target.closest('button, a')) lensStart(); });
     return wrap;
   }
-  function addCard(d) { notes.appendChild(makeCard(d)); }
+  // Where a new tile goes. On phones the page keeps two columns itself and puts each picture, once it has loaded,
+  // at the foot of the shorter one: that is what keeps the tiles from shuffling around while pictures arrive.
+  let pendingCards = 0;
+  const notesCount = () => notes.querySelectorAll('.pic').length + pendingCards;
+  function mcols() {
+    let c = [...notes.querySelectorAll(':scope > .mcol')];
+    if (!c.length) for (let i = 0; i < 2; i++) { const d = document.createElement('div'); d.className = 'mcol'; notes.appendChild(d); c.push(d); }
+    return c;
+  }
+  function placeMobile(card, front) {
+    const col = mcols().reduce((a, b) => (b.offsetHeight < a.offsetHeight ? b : a));
+    front ? col.insertBefore(card, col.firstChild) : col.appendChild(card);
+  }
+  function notesAdd(card, front) {
+    if (!PHONE.matches) { front ? notes.insertBefore(card, notes.firstChild) : notes.appendChild(card); return; }
+    if (card.classList.contains('loaded')) { placeMobile(card, front); return; }
+    pendingCards++; card._pend = () => { pendingCards--; placeMobile(card, front); };
+  }
+  function addCard(d) { notesAdd(makeCard(d)); }
+
+  // ---- Phones: a tapped picture opens at the top of the page, the rest of the results stay below it ----
+  let detail = null, detailY = 0;
+  function openDetail(card) {
+    if (!card.classList.contains('loaded')) return;
+    if (detail) { detail.remove(); detail = null; } else detailY = scrollY;
+    const d = card._d, el = document.createElement('div');
+    el.className = 'm-detail';
+    const box = document.createElement('div'); box.className = 'md-img';
+    const im = new Image(); im.alt = d.alt || ''; im.src = card.querySelector(':scope > img').src; box.appendChild(im);
+    const back = document.createElement('button'); back.type = 'button'; back.className = 'md-back'; back.setAttribute('aria-label', 'Back');
+    back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+    back.addEventListener('click', () => closeDetail());
+    box.appendChild(back); el.appendChild(box);
+    const row = document.createElement('div'); row.className = 'md-row';
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'md-add';
+    if (d.removable) { // inside a wazo the button takes the picture back out
+      add.textContent = 'Remove';
+      add.addEventListener('click', () => { const p = card.querySelector('.plus-btn'); if (p) p.click(); closeDetail(); });
+    } else {
+      add.textContent = 'Add wazo'; add.classList.add('has-arrow'); add.setAttribute('aria-label', 'Choose which wazo to save to');
+      add.addEventListener('click', e => { e.stopPropagation(); openPicker(card, add); });
+    }
+    row.appendChild(add); el.appendChild(row);
+    notes.before(el); detail = el;
+    scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + scrollY - 12), behavior: 'instant' });
+    back.focus({ preventScroll: true });
+  }
+  function closeDetail() {
+    if (!detail) return;
+    const el = detail; detail = null;
+    const done = () => { el.remove(); scrollTo({ top: detailY, behavior: 'instant' }); };
+    if (REDUCED.matches) done(); else { el.classList.add('closing'); setTimeout(done, 220); }
+  }
 
   // ---- Smooth movement (FLIP): measure, change the layout, then animate every tile from where it was ----
   const EASE = 'cubic-bezier(.22,.9,.24,1)';
   function flip(change) {
+    if (PHONE.matches) { change(); return; } // phones open the picture over the page: no tile has to move
     const before = new Map();
     for (const el of notes.children) before.set(el, el.getBoundingClientRect());
     change();
@@ -572,6 +658,7 @@
     el.querySelectorAll('.sel-close, .sel-bar, .lens-box').forEach(n => n.remove());
   }
   function select(el) {
+    if (PHONE.matches) { openDetail(el); return; }
     if (sel === el || !el.classList.contains('loaded')) return;
     warmScanner();
     flip(() => {
@@ -585,7 +672,7 @@
     setTimeout(() => {
       if (sel !== el) return;
       const r = el.getBoundingClientRect();
-      if (r.top < 60 || r.bottom > innerHeight - 20) el.scrollIntoView({ behavior: REDUCED.matches ? 'auto' : 'smooth', block: 'center' });
+      if (!PHONE.matches && (r.top < 60 || r.bottom > innerHeight - 20)) el.scrollIntoView({ behavior: REDUCED.matches ? 'auto' : 'smooth', block: 'center' });
     }, REDUCED.matches ? 0 : 560);
   }
   function deselect() {
@@ -593,7 +680,7 @@
     const el = sel;
     flip(() => { lensStop(); unmark(el); sel = null; });
   }
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sel) deselect(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (detail) closeDetail(); else if (sel) deselect(); } });
   function setSelStatus(t) { const s = sel && sel.querySelector('.sel-status'); if (s) s.textContent = t || ''; }
 
   // ---- Image sources, all called straight from the browser so this works on GitHub Pages ----
@@ -1052,6 +1139,7 @@
     flip(() => {
       if (sel === wrap) { lensStop(); unmark(wrap); sel = null; }
       wrap.remove();
+      if (detail && !notes.querySelector('.pic')) closeDetail();
     });
     refreshTitle();
     if (quiet) return;
@@ -1062,7 +1150,7 @@
         if (own) { if (!snap) return; await WZ.putBlob(key, snap); WZ.addOwn(id, key); src = URL.createObjectURL(snap); }
         else WZ.add(id, { src: d.src, alt: d.alt, href: d.href, credit: d.credit });
         setStatus('');
-        flip(() => notes.insertBefore(makeCard({ src, alt: d.alt, href: d.href, credit: d.credit, removable: true, orig }), notes.firstChild));
+        flip(() => notesAdd(makeCard({ src, alt: d.alt, href: d.href, credit: d.credit, removable: true, orig }), true));
         refreshTitle();
         if (own && wasShared && WZ.isPublic(id)) shareOwn(key, snap);
       },
@@ -1092,7 +1180,7 @@
       }
       addCard({ src, alt: it.alt, href: it.href, credit: it.credit, removable: true, orig: it.src });
     }
-    if (!notes.children.length) setStatus('Nothing in this wazo yet. On your profile, tap the ⋯ button on it to add photos, or save ideas from the board with +.');
+    if (!notesCount()) setStatus('Nothing in this wazo yet. On your profile, tap the ⋯ button on it to add photos, or save ideas from the board with +.');
     refreshTitle();
   }
   // ---- Adding your own photos from this computer to the wazo that is open ----
@@ -1120,7 +1208,7 @@
     const r = WZ.addOwn(viewId, key);
     if (r !== 'added') { WZ.dropOwn(key); return { error: r }; }
     setStatus('');
-    flip(() => notes.insertBefore(makeCard({ src: URL.createObjectURL(blob), alt: 'My photo', href: '', credit: 'You', removable: true, orig: 'idb:' + key }), notes.firstChild));
+    flip(() => notesAdd(makeCard({ src: URL.createObjectURL(blob), alt: 'My photo', href: '', credit: 'You', removable: true, orig: 'idb:' + key }), true));
     if (WZ.isPublic(viewId)) shareOwn(key, blob);
     return { key };
   }
@@ -1160,11 +1248,11 @@
     if (r === 'dup') { showToast('That picture is already in this wazo'); return; }
     if (r !== 'added') { showToast(r === 'full' ? 'This wazo is full' : 'Could not save here'); return; }
     setStatus('');
-    flip(() => notes.insertBefore(makeCard({ ...item, removable: true }), notes.firstChild));
+    flip(() => notesAdd(makeCard({ ...item, removable: true }), true));
     refreshTitle();
     MawazoUndo.record({ label: 'pasted a picture',
       undo: async () => { const w = findCard(text); if (w) await removeSaved(w, true); },
-      redo: async () => { if (WZ.add(viewId, item) === 'added') { flip(() => notes.insertBefore(makeCard({ ...item, removable: true }), notes.firstChild)); refreshTitle(); } } });
+      redo: async () => { if (WZ.add(viewId, item) === 'added') { flip(() => notesAdd(makeCard({ ...item, removable: true }), true)); refreshTitle(); } } });
   });
   // Cmd/Ctrl+C with a picture selected: copies its link. A photo of your own is copied as the picture itself.
   document.addEventListener('copy', e => {

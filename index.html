@@ -25,6 +25,7 @@
   .bar { position: relative; display: flex; align-items: center; gap: 8px; height: 35px; padding: 0 8px 0 4px; background: #4c23d2; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
   .dock.dragging .bar { cursor: grabbing; }
   .dock[hidden] { display: none; }
+  @media (max-width: 760px) { .dock { display: none !important; } } /* no playlist on phones */
   .dock.glide { transition: left .75s cubic-bezier(.22,.9,.24,1), top .75s cubic-bezier(.22,.9,.24,1); }
   .dock.mini .bar { cursor: grab; }
   .restore { display: none; cursor: inherit; flex: none; width: 30px; height: 30px; padding: 0; border: 0; background: none; place-items: center; }

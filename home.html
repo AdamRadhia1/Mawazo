@@ -219,9 +219,9 @@
   .thought { position: relative; }
   .scan {
     position: absolute;
-    left: calc(100% + 12px); top: 0;
-    width: 62px; height: 62px;
-    border: 0; border-radius: 16px;
+    left: 8px; top: calc(100% + 10px); /* under the box, at its left edge */
+    width: 30px; height: 31px;
+    border: 0; border-radius: 7px;
     background: var(--input-bg);
     cursor: pointer;
   }
@@ -230,12 +230,22 @@
     background: #2a1a1a; border-radius: 2px;
     transform: translate(-50%, -50%);
   }
-  .scan::before { width: 22px; height: 6px; }
-  .scan::after  { width: 6px; height: 22px; }
+  .scan::before { width: 14px; height: 4px; }
+  .scan::after  { width: 4px; height: 14px; }
+  .scan .lbl { display: none; } /* "Upload" only shows on phones */
+  /* NEXT: another way to send the idea besides Enter, under the box at its right edge */
+  .enter {
+    position: absolute; right: 3px; top: calc(100% + 10px);
+    width: 48px; height: 24px; padding: 0; border: 0; border-radius: 7px;
+    background: var(--input-bg); color: #000; cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 700; text-transform: uppercase; line-height: 24px; text-align: center;
+  }
+  .enter:hover { opacity: .8; }
+  .enter .m { display: none; }
   .scan:hover { opacity: .8; }
   .scan:disabled { opacity: .5; cursor: progress; }
   .scan-status {
-    height: 0; margin: 0; position: relative; top: 14px;
+    height: 0; margin: 0; position: relative; top: 52px;
     font-size: 10px; letter-spacing: .06em; text-align: center;
     max-width: min(420px, 86vw);
   }
@@ -266,11 +276,32 @@
     .get-widget { right: 20px; bottom: 24px; }
     .mode        { right: 20px; }
     main { padding-top: 120px; }
-    .orb { width: 240px; height: 240px; }
-    .thought { margin-top: 56px; width: min(312px, 86vw); }
-    .scan { left: auto; right: 0; top: calc(100% + 10px); width: 44px; height: 44px; }
-    .scan-status { top: 64px; }
+    .orb { width: min(58vw, 270px); height: min(58vw, 270px); }
+    .thought { margin-top: 56px; width: 76vw; max-width: 380px; height: 68px; border-radius: 18px; }
+    .thought input { font-size: 16px; font-weight: 700; }
+    /* Upload and Enter: two small white pills under the box, like the mobile design */
+    .scan, .enter {
+      display: block; position: absolute; top: calc(100% + 16px); height: auto; width: auto; padding: 5px 13px; line-height: 1.2;
+      border: 0; border-radius: 99px; background: #fff; color: #111; cursor: pointer;
+      font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; line-height: 1.2;
+    }
+    .scan { left: 16px; right: auto; }
+    .enter { right: 16px; left: auto; }
+    .scan::before, .scan::after { display: none; }
+    .scan .lbl { display: inline; }
+    .enter .d { display: none; } .enter .m { display: inline; }
+    /* the scan message and the trending words take their own room instead of floating over the wordmark */
+    .scan-status { top: 0; height: auto; margin: 56px auto 0; }
+    .scan-status:empty { display: none; }
+    .scan-status:not(:empty) + h1 .wordmark { margin-top: 30px; }
     .wordmark { margin-top: 64px; }
+    .tagline { margin-top: 22px; }
+  }
+  @media (max-width: 480px) {
+    .site-privacy, .get-widget { font-size: 10px; }
+    .gw-row { gap: 16px; }
+    .get-widget { right: 16px; }
+    .site-privacy { left: 16px; }
   }
   .dots i { font-style: normal; animation: dotpulse 1.2s infinite both; }
   .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
@@ -318,7 +349,8 @@
 
   <form class="thought" id="thought">
     <input type="text" id="idea" placeholder="What are you thinking?" aria-label="What are you thinking?">
-    <button class="scan" id="scan" type="button" aria-label="Scan an image to find similar ideas" title="Scan an image to find similar ideas"></button>
+    <button class="scan" id="scan" type="button" aria-label="Scan an image to find similar ideas" title="Scan an image to find similar ideas"><span class="lbl">Upload</span></button>
+    <button class="enter" type="submit"><span class="d">Next</span><span class="m">Enter</span></button>
     <input type="file" id="scanFile" accept="image/*" hidden>
   </form>
   <p class="scan-status" id="scanStatus" role="status" aria-live="polite"></p>
