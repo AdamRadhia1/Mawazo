@@ -25,7 +25,8 @@
   .dock.dragging .bar { cursor: grabbing; }
   .dock[hidden] { display: none; }
   .dock.glide { transition: left .75s cubic-bezier(.22,.9,.24,1), top .75s cubic-bezier(.22,.9,.24,1); }
-  .restore { display: none; flex: none; width: 30px; height: 30px; padding: 0; border: 0; background: none; place-items: center; }
+  .dock.mini .bar { cursor: grab; }
+  .restore { display: none; cursor: inherit; flex: none; width: 30px; height: 30px; padding: 0; border: 0; background: none; place-items: center; }
   .restore svg { width: 20px; height: 20px; fill: #fff; pointer-events: none; }
   .dock.mini { width: 64px; }
   .dock.mini .bar { padding: 0 6px 0 4px; gap: 4px; }
@@ -247,7 +248,7 @@
     updateDock(); place(right - dockW(), pos.y, true);
   }
   document.getElementById('min').addEventListener('click', () => collapse(true));
-  document.getElementById('restore').addEventListener('click', () => collapse(false));
+  document.getElementById('restore').addEventListener('click', () => { if (moved) { moved = false; return; } collapse(false); }); // a drag that started on the tab is not a click
   document.getElementById('close').addEventListener('click', () => {
     if (onProfile) { stopAll(); collapse(true); } // on the profile it folds into the tab so it can be started again
     else { closed = true; followed = false; stopAll(); } // elsewhere it goes away
@@ -257,15 +258,21 @@
   updateDock();
   addEventListener('resize', () => place(pos.x, pos.y));
 
-  let drag = null;
+  let drag = null, moved = false;
   bar.addEventListener('pointerdown', e => {
-    if (e.target.closest('button') || e.button > 0) return;
-    drag = { dx: e.clientX - pos.x, dy: e.clientY - pos.y };
-    bar.setPointerCapture(e.pointerId); dock.classList.add('dragging');
+    if ((e.target.closest('button') && !e.target.closest('.restore')) || e.button > 0) return; // the minimized tab can be dragged too
+    moved = false;
+    drag = { dx: e.clientX - pos.x, dy: e.clientY - pos.y, sx: e.clientX, sy: e.clientY };
+    if (!e.target.closest('.restore')) { bar.setPointerCapture(e.pointerId); dock.classList.add('dragging'); } // the tab only captures once it really moves, so a plain click still restores
   });
-  bar.addEventListener('pointermove', e => { if (drag) place(e.clientX - drag.dx, e.clientY - drag.dy); });
+  bar.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
+    if (!moved) { bar.setPointerCapture(e.pointerId); dock.classList.add('dragging'); }
+    moved = true; place(e.clientX - drag.dx, e.clientY - drag.dy);
+  });
   const endDrag = () => { if (!drag) return; drag = null; dock.classList.remove('dragging'); place(pos.x, pos.y, true); };
-  bar.addEventListener('pointerup', endDrag); bar.addEventListener('pointercancel', endDrag);
+  bar.addEventListener('pointerup', e => { endDrag(); setTimeout(() => { moved = false; }, 0); }); bar.addEventListener('pointercancel', endDrag);
 
   // Music files people add
   const songFile = document.getElementById('songFile');
