@@ -3,80 +3,48 @@
 #
 #   curl -fsSL https://adamradhia1.github.io/Mawazo/widget/install.sh | bash
 #
-# Add --choose to pick the folder it goes in (a folder named mawazo-widget is made in it),
-# or --into "/some/folder". It downloads the widget, makes a "Mawazo Widget" app in Applications,
-# and opens it. Every command it runs is shown with ▸ in front.
+# It downloads the ready-made "Mawazo Widget" app into Applications and opens it. Nothing else to install:
+# not Node, not Ollama. The first time she wakes up she downloads her small brain (about 400 MB) once.
+# Every command it runs is shown with ▸ in front.
 main() {
   set -u
-  ZIP_URL="${MAWAZO_ZIP_URL:-https://github.com/AdamRadhia1/Mawazo/archive/refs/heads/main.zip}"
+  APP_URL="${MAWAZO_APP_URL:-https://github.com/AdamRadhia1/Mawazo/releases/download/v1/Mawazo-Widget-mac-arm64.zip}"
   NAME="Mawazo Widget"
-  INTO=""; CHOOSE=""
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --into) INTO="${2:-}"; shift 2 ;;
-      --into=*) INTO="${1#--into=}"; shift ;;
-      --choose) CHOOSE=1; shift ;;
-      *) shift ;;
-    esac
-  done
   bold() { printf '\033[1m%s\033[0m\n' "$1"; }
   run() { printf '\033[32m▸ %s\033[0m\n' "$*"; "$@"; }
   stop() { printf '\n\033[31m✗ %s\033[0m\n' "$1"; [ -n "${2:-}" ] && echo "  $2"; exit 1; }
 
   echo; bold "$NAME: install"; echo
   [ "$(uname)" = "Darwin" ] || stop "This isn't a Mac." "The widget runs on a Mac."
-  command -v node >/dev/null 2>&1 || stop "Node.js isn't installed." "Install it from https://nodejs.org, then paste the line again."
-  if [ -w /Applications ]; then APPS=/Applications; else APPS="$HOME/Applications"; fi
-
-  if [ -n "$CHOOSE" ] && [ -z "$INTO" ]; then
-    echo "  Choose the folder to put the widget in, in the window that opened."
-    INTO="$(osascript -e 'tell application (path to frontmost application as text) to POSIX path of (choose folder with prompt "Where should the Mawazo widget go? A folder named mawazo-widget is made in it." default location (path to home folder))' 2>/dev/null)" \
-      || stop "No folder was chosen." "Paste the line again to choose one, or leave out --choose."
-    INTO="${INTO%/}"; echo "  $INTO"
-  fi
-  [ -n "$INTO" ] && { [ -d "$INTO" ] && [ -w "$INTO" ] || stop "$INTO isn't a folder you can write to."; }
-  DEST="${INTO:-$HOME}/mawazo-widget"
-  [ -z "$INTO" ] && [ -s "$HOME/.mawazo-widget-home" ] && DEST="$(cat "$HOME/.mawazo-widget-home")"
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] || stop "This Mac has an Intel processor." "The widget needs a Mac with Apple Silicon (M1 or later)."
+  [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ] || stop "macOS is too old." "The widget needs macOS 13 or later."
+  if [ -n "${MAWAZO_APPS:-}" ]; then APPS="$MAWAZO_APPS"; elif [ -w /Applications ]; then APPS=/Applications; else APPS="$HOME/Applications"; fi
 
   bold "1. Downloading it"
   TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-  run curl -fL --progress-bar -o "$TMP/w.zip" "$ZIP_URL" || stop "The download didn't finish." "Check the internet connection and paste the line again."
-  run unzip -q "$TMP/w.zip" -d "$TMP/x" || stop "The download is damaged." "Paste the line again."
-  SRC="$(find "$TMP/x" -mindepth 2 -maxdepth 2 -type d -name widget | head -1)"
-  [ -n "$SRC" ] && [ -f "$SRC/Mawazo.command" ] || stop "The download doesn't contain the widget."
+  run curl -fL --progress-bar -o "$TMP/app.zip" "$APP_URL" \
+    || stop "The download didn't finish." "Check the internet connection and paste the line again."
+  run unzip -q "$TMP/app.zip" -d "$TMP/x" || stop "The download is damaged." "Paste the line again."
+  SRC="$TMP/x/$NAME.app"
+  [ -d "$SRC" ] || stop "The download doesn't contain the widget."
   echo
 
-  bold "2. Putting it in $DEST"
-  mkdir -p "$DEST" && run rsync -a --exclude node_modules --exclude install.sh "$SRC/" "$DEST/" || stop "It couldn't be put in $DEST."
-  chmod +x "$DEST/Mawazo.command"; printf '%s\n' "$DEST" > "$HOME/.mawazo-widget-home"
-  echo
+  bold "2. Putting it in $APPS"
+  # if an older copy is running, ask it to quit so it can be replaced
+  [ -z "${MAWAZO_APPS:-}" ] && pkill -f "$NAME.app/Contents/MacOS" 2>/dev/null && sleep 1
+  mkdir -p "$APPS"; rm -rf "$APPS/$NAME.app"
+  run ditto "$SRC" "$APPS/$NAME.app" || stop "It couldn't be put in $APPS."
+  xattr -cr "$APPS/$NAME.app" 2>/dev/null
+  codesign --force --deep --sign - "$APPS/$NAME.app" >/dev/null 2>&1
+  # a leftover from the earlier version of this installer (which needed Node and Terminal)
+  rm -f "$HOME/.mawazo-widget-home"
+  echo "  $APPS/$NAME.app"; echo
 
-  bold "3. Making the $NAME app"
-  APP="$APPS/$NAME.app"; mkdir -p "$APPS"; rm -rf "$APP"
-  # The app starts the widget directly, with no Terminal window. Only when it isn't set up yet
-  # (first time) does it open Terminal, to show the setup.
-  cat > "$TMP/app.applescript" <<APPLESCRIPT
-set d to "$DEST"
-set ok to true
-try
-  do shell script "test -d " & quoted form of (d & "/node_modules/electron/dist/Electron.app/Contents/Frameworks")
-on error
-  set ok to false
-end try
-if ok then
-  do shell script "export PATH=/opt/homebrew/bin:/usr/local/bin:\$PATH; (curl -s -m 1 http://127.0.0.1:11434/api/tags >/dev/null 2>&1 || open -ga Ollama) ; cd " & quoted form of d & " && nohup node_modules/electron/dist/Electron.app/Contents/MacOS/Electron . >/dev/null 2>&1 &"
-else
-  do shell script "open -a Terminal " & quoted form of (d & "/Mawazo.command")
-end if
-APPLESCRIPT
-  run osacompile -o "$APP" "$TMP/app.applescript" \
-    || stop "The app couldn't be made." "You can still start it: open $DEST and double-click Mawazo.command."
-  codesign --force --sign - "$APP" >/dev/null 2>&1; touch "$APP"
-  echo "  $APP"; echo
-
-  bold "Installed. Starting the widget (the first start sets things up, a minute or two)."
-  echo "  It needs Ollama running with a model: https://ollama.com, then: ollama pull llama3.2"
+  bold "Installed. Starting the widget."
+  echo "  She says hello. The first time, she downloads her small brain (about 400 MB) once; after that she works offline."
+  echo "  macOS will ask to use the microphone: say yes, so she can hear \"hey Mawazo\"."
   echo "  Next time open \"$NAME\" like any other app. To update, paste the same line again."
-  echo; open -R "$APP"; run open "$APP"
+  [ -n "${MAWAZO_NO_OPEN:-}" ] && exit 0
+  echo; open -R "$APPS/$NAME.app"; run open "$APPS/$NAME.app"
 }
 main "$@"

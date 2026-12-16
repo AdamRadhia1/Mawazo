@@ -173,6 +173,12 @@
   window.mawazo.onGreet(() => greet(true));
 
   // Start listening for the wake phrase; the first time, the small speech model downloads (about 40 MB).
+  window.mawazo.onBrain((id, pct) => {
+    const what = id === 'swahili' ? 'Adding Kiswahili' : 'Waking Mawazo up';
+    if (pct >= 100) { hint.textContent = id === 'swahili' ? 'Kiswahili added.' : "I'm awake."; setTimeout(() => { if (!busy && !awake) hint.textContent = ''; }, 2500); return; }
+    if (pct < 0) { hint.textContent = "Couldn't download. Check the internet connection."; return; }
+    hint.textContent = `${what}… ${pct}%`; if (!open) setOpen(true);
+  });
   window.mawazo.onProgress(n => { hint.textContent = `Learning to listen… ${n}%`; });
   (async () => {
     setOpen(false);

@@ -19,11 +19,7 @@ if [ ! -d node_modules/electron/dist/Electron.app/Contents/Frameworks ]; then
   fi
   printf 'Electron.app/Contents/MacOS/Electron' > $E/path.txt
 fi
-if ! command -v ollama >/dev/null 2>&1 && [ ! -d /Applications/Ollama.app ]; then
-  echo "Mawazo answers with Ollama. Install it from https://ollama.com, then run: ollama pull llama3.2"
-fi
-# Make sure Ollama is running (it ships as an app that serves on this computer)
-curl -s -m 1 http://127.0.0.1:11434/api/tags >/dev/null 2>&1 || open -ga Ollama 2>/dev/null
+# (Ollama is optional: if it is running she uses it, otherwise she uses her own built-in brain.)
 
 # Run in the background so this Terminal window can be closed
 nohup node_modules/electron/dist/Electron.app/Contents/MacOS/Electron . >/dev/null 2>&1 &

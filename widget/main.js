@@ -4,6 +4,7 @@
 // - Ollama (on this computer) for the answers; results open on the Mawazo website
 const { app, BrowserWindow, ipcMain, screen, shell, Menu, Tray, nativeImage, systemPreferences } = require('electron');
 const path = require('path');
+const brain = require('./brain');
 const fs = require('fs');
 
 const SITE = process.env.MAWAZO_SITE || 'https://adamradhia1.github.io/Mawazo/';
@@ -101,7 +102,7 @@ function setLogin(on) {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>com.mawazo.widget</string>
-<key>ProgramArguments</key><array><string>${xml(process.execPath)}</string><string>${xml(app.getAppPath())}</string></array>
+<key>ProgramArguments</key><array><string>${xml(process.execPath)}</string>${app.isPackaged ? '' : `<string>${xml(app.getAppPath())}</string>`}</array>
 <key>RunAtLoad</key><true/>
 </dict></plist>
 `);
@@ -112,6 +113,11 @@ function buildMenu() {
   return Menu.buildFromTemplate([
     { label: 'Open Mawazo', click: showWidget },
     { label: 'Hide Mawazo', click: hideWidget },
+    { label: 'Brain', submenu: [
+      { label: 'Automatic (Ollama if I find one, otherwise my own)', type: 'radio', checked: !state.cfg.engine || state.cfg.engine === 'auto', click: () => { state.cfg.engine = 'auto'; saveCfg(); } },
+      { label: 'My own built-in brain only', type: 'radio', checked: state.cfg.engine === 'builtin', click: () => { state.cfg.engine = 'builtin'; saveCfg(); } },
+      { label: 'Ollama', type: 'radio', checked: state.cfg.engine === 'ollama', click: () => { state.cfg.engine = 'ollama'; saveCfg(); } }] },
+    ...(brain.has('swahili') ? [] : [{ label: brain.state('swahili').state === 'downloading' ? `Adding Kiswahili… ${brain.state('swahili').pct}%` : 'Add Kiswahili (2 GB download)', enabled: brain.state('swahili').state !== 'downloading', click: () => brain.download('swahili') }]),
     { label: 'Listen in', submenu: [
       { label: 'English', type: 'radio', checked: state.cfg.lang !== 'sw', click: () => { state.cfg.lang = 'en'; saveCfg(); } },
       { label: 'Kiswahili', type: 'radio', checked: state.cfg.lang === 'sw', click: () => { state.cfg.lang = 'sw'; saveCfg(); } }] },
@@ -133,6 +139,18 @@ Always answer as JSON with two fields:
 "search": 2 to 5 words describing the visual theme to look up on the Mawazo board (for example "brutalist concrete poster"), or "" if the message is only small talk.`;
 const history = [];
 
+// A Mawazo model in Ollama, if Ollama happens to be running (a quick check; people without it never notice)
+let ollamaCache = { at: 0, name: null };
+async function ollamaMawazo() {
+  if (Date.now() - ollamaCache.at < 20000) return ollamaCache.name;
+  let name = null;
+  try {
+    const j = await (await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(700) })).json();
+    const names = (j.models || []).map(x => x.name); state.models = names;
+    name = names.find(n => n === 'mawazo:latest') || names.find(n => /^mawazo/.test(n)) || null;
+  } catch {}
+  ollamaCache = { at: Date.now(), name }; return name;
+}
 async function pickModel() {
   const r = await fetch(`${OLLAMA}/api/tags`); const j = await r.json();
   const names = (j.models || []).map(m => m.name); state.models = names;
@@ -163,30 +181,49 @@ function isSwahili(text) {
 }
 const swHistory = [];
 async function askSwahili(text) {
-  const r0 = await fetch(`${OLLAMA}/api/tags`); const names = ((await r0.json()).models || []).map(m => m.name);
-  const model = names.find(n => n.startsWith('llama3.2'));
-  if (!model) return { error: 'For Swahili I use Llama 3.2. In Terminal run: ollama pull llama3.2' };
-  swHistory.push({ role: 'user', content: text });
   const shots = SW_SHOTS.flatMap(([u, a]) => [{ role: 'user', content: u }, { role: 'assistant', content: a }]);
+  swHistory.push({ role: 'user', content: text });
+  const finish = raw => {
+    swHistory.push({ role: 'assistant', content: raw }); state.lastLang = 'sw';
+    const s = raw.match(/^\s*search:\s*(.+)$/im);
+    if (s) return { reply: '', search: s[1].replace(/[,.;]+/g, ' ').trim().split(/\s+/).slice(0, 6).join(' '), searchOnly: true };
+    return { reply: raw, search: '', options: (raw.match(/^\s*\d\.\s+.+$/gm) || []).length >= 2 };
+  };
   try {
+    if (brain.has('swahili')) return finish(await brain.chat('swahili', SW_SYSTEM, [...shots, ...swHistory.slice(-6)], { temperature: 0.6 }));
+    const r0 = await fetch(`${OLLAMA}/api/tags`); const names = ((await r0.json()).models || []).map(m => m.name);
+    const model = names.find(n => n.startsWith('llama3.2'));
+    if (!model) throw new Error('none');
     const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ model, stream: false, keep_alive: '30m', messages: [{ role: 'system', content: SW_SYSTEM }, ...shots, ...swHistory.slice(-6)], options: { temperature: 0.6, num_predict: 220 } }) });
     if (!r.ok) throw new Error(`ollama ${r.status}`);
-    const raw = String((await r.json()).message.content || '').trim();
-    swHistory.push({ role: 'assistant', content: raw }); state.lastLang = 'sw';
-    const s = raw.match(/^\s*search:\s*(.+)$/im);
-    if (s) return { reply: '', search: s[1].trim().replace(/[.\s]+$/, ''), searchOnly: true };
-    return { reply: raw, search: '', options: (raw.match(/^\s*\d\.\s+.+$/gm) || []).length >= 2 };
-  } catch (e) { swHistory.pop(); return { error: `Something went wrong talking to Ollama (${e.message}).` }; }
+    return finish(String((await r.json()).message.content || '').trim());
+  } catch (e) {
+    swHistory.pop();
+    return { error: e.message === 'none' || /fetch failed/.test(e.message)
+      ? 'Kiswahili is an add-on. Right-click my orb and choose "Add Kiswahili (2 GB)". It downloads once.'
+      : `Something went wrong (${e.message}).` };
+  }
 }
-
-// Questions about who she is are answered here, so she always says her name (the small model forgets it about one time in four).
-const IDENTITY = /^\s*(?:hey,?\s+|hi,?\s+|so,?\s+)?(?:who\s+(?:are|r)\s+(?:you|u)(?:\s+(?:exactly|again))?|what(?:'s|\s+is)\s+your\s+name|what\s+are\s+you(?:\s+called)?|tell\s+me\s+(?:about|who)\s+(?:yourself|you\s+are)|introduce\s+yourself|can\s+you\s+introduce\s+yourself|who\s+am\s+i\s+talking\s+to)[\s?.!]*$/i;
-const IDENTITY_LINES = [
-  "I'm Mawazo, a creative assistant for people who feel stuck. Mawazo is Swahili for thoughts and ideas. What are you working on?",
-  "My name is Mawazo. I help people find ideas when they're stuck: one question back, then three directions. What's on your mind?",
-  "I'm Mawazo, a small helper for creative blocks that lives on your computer. What are you trying to make?",
-];
+// A small model sometimes jumps to "Search:" too early or repeats a word forever. Check the answer and quietly try again.
+const PICK = /^\s*(?:number\s+|option\s+|the\s+)?(?:1|2|3|one|two|three|first|second|third)\b.{0,18}$/i;
+async function builtinAnswer(text) {
+  const isPick = PICK.test(text);
+  for (const t of [0.5, 0.7, 0.9, 0.6]) {
+    const raw = await brain.chat('mawazo', NATIVE_SYSTEM, history, { temperature: t });
+    const runaway = /\b(\w+)(?:\s+\1\b){4,}/i.test(raw) || raw.length > 700;
+    const tooEarly = !isPick && /^\s*search:/i.test(raw);
+    if (!runaway && !tooEarly && raw) return raw;
+  }
+  return "What are you hoping to make? Tell me a little about it and I'll offer three directions.";
+}
+const NATIVE_SYSTEM = "You are Mawazo, a small creative assistant on the person's own computer. Mawazo is Swahili for thoughts and ideas. When someone is stuck, ask one short question, then offer exactly three numbered directions.";
+// Her plain-text answers: a question and numbered directions, or, once one is picked, "Search: <words>".
+function parseNative(raw) {
+  const s = raw.match(/^\s*search:\s*(.+)$/im);
+  if (s) return { reply: '', search: s[1].replace(/[,.;]+/g, ' ').trim().split(/\s+/).slice(0, 6).join(' '), searchOnly: true };
+  return { reply: raw || "I'm here. Tell me what you're working on.", search: '', options: (raw.match(/^\s*\d\.\s+.+$/gm) || []).length >= 2 };
+}
 let idCount = 0;
 ipcMain.handle('ask', async (_e, text) => {
   if (isSwahili(text)) return askSwahili(text);
@@ -197,9 +234,27 @@ ipcMain.handle('ask', async (_e, text) => {
     return { reply, search: '', options: false, identity: true };
   }
   state.lastLang = 'en';
-  let model;
-  try { model = await pickModel(); }
-  catch (e) { return { error: e.message === 'no-models' ? 'Ollama has no models yet. In Terminal run: ollama pull llama3.2' : "I can't reach Ollama. Open the Ollama app, then ask me again." }; }
+  // Which brain answers. Ollama is optional: if it is running and has a Mawazo model (for example one you trained yourself),
+  // she uses that. Otherwise she uses her own built-in brain, which needs nothing installed.
+  let model = null;
+  const pref = state.cfg.engine || 'auto';
+  if (pref !== 'builtin') {
+    try { model = pref === 'ollama' ? await pickModel() : await ollamaMawazo(); }
+    catch (e) { if (pref === 'ollama') return { error: e.message === 'no-models' ? 'Ollama has no models yet.' : "I can't reach Ollama. Open it, or choose Brain → Automatic in my menu." }; }
+  }
+  if (!model) {
+    if (!brain.has('mawazo')) {
+      brain.download('mawazo');
+      const s = brain.state('mawazo');
+      return { error: s.state === 'error' ? `I couldn't wake up (${s.error}). Check the internet connection and ask me again.` : `I'm still waking up (${s.pct}%). Ask me again in a moment.` };
+    }
+    history.push({ role: 'user', content: text });
+    try {
+      const raw = await builtinAnswer(text);
+      history.push({ role: 'assistant', content: raw });
+      return parseNative(raw);
+    } catch (e) { history.pop(); return { error: `Something went wrong inside Mawazo (${e.message}).` }; }
+  }
   history.push({ role: 'user', content: text });
   // Mawazo's own trained model answers in plain text: a question and three numbered directions, then, once
   // one is picked, "Search: <words>". Any other model is asked for JSON instead.
@@ -214,9 +269,7 @@ ipcMain.handle('ask', async (_e, text) => {
     const raw = String(j.message.content || '').trim();
     history.push({ role: 'assistant', content: raw });
     if (native) {
-      const s = raw.match(/^\s*search:\s*(.+)$/im);
-      if (s) return { reply: '', search: s[1].trim().replace(/[.\s]+$/, ''), searchOnly: true };
-      return { reply: raw || "I'm here. Tell me what you're working on.", search: '', options: (raw.match(/^\s*\d\.\s+.+$/gm) || []).length >= 2 };
+      return parseNative(raw);
     }
     let out; try { out = JSON.parse(raw); } catch { out = { reply: raw, search: '' }; }
     return { reply: String(out.reply || '').trim() || "I'm here. Tell me what you're working on.", search: String(out.search || '').trim() };
@@ -260,9 +313,24 @@ if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { showWidget(); if (state.win) state.win.webContents.send('greet'); });
 app.whenReady().then(() => {
   state.cfgFile = path.join(app.getPath('userData'), 'widget.json'); loadCfg();
+  brain.init(path.join(app.getPath('userData'), 'models'), (id, pct) => { if (state.win) state.win.webContents.send('brain-progress', id, pct); });
+  if (state.cfg.engine !== 'ollama' && !brain.has('mawazo')) brain.download('mawazo');   // everyone gets her own brain; Ollama is only a bonus
   if (process.platform === 'darwin' && app.dock) app.dock.hide();
   createWindow();
-  if (!state.cfg.noLogin && !loginOn()) setLogin(true);
+  if (process.env.MAWAZO_SELFTEST) {   // for the maker: checks that the brain and the ears load, prints the result, quits
+    (async () => {
+      try {
+        const out = await brain.chat('mawazo', NATIVE_SYSTEM, [{ role: 'user', content: 'I need a name for my coffee shop.' }]);
+        console.log('SELFTEST brain:', JSON.stringify(out.slice(0, 120)));
+        const a = await loadAsr(); const t = await a(new Float32Array(16000), { language: 'english', task: 'transcribe' });
+        console.log('SELFTEST ears: ok', JSON.stringify(t.text));
+        console.log('SELFTEST packaged:', app.isPackaged, 'path:', app.getAppPath());
+      } catch (e) { console.log('SELFTEST FAILED', e.message); }
+      app.quit();
+    })();
+  }
+  // open at login (on by default); also repair a login item left by an older install that points somewhere else
+  if (!state.cfg.noLogin) { let stale = !loginOn(); try { stale = stale || !fs.readFileSync(AGENT, 'utf8').includes(xml(process.execPath)); } catch {} if (stale) setLogin(true); }
   // She lives in the menu bar too: click her to open, right-click for the menu
   const icon = nativeImage.createFromPath(path.join(__dirname, 'renderer', 'assets', 'tray.png'));
   icon.addRepresentation({ scaleFactor: 2, buffer: fs.readFileSync(path.join(__dirname, 'renderer', 'assets', 'tray@2x.png')) });

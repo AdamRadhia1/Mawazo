@@ -5,7 +5,14 @@
   "description": "Say \"hey Mawazo\": a desktop creative assistant that lives at the side of your screen.",
   "main": "main.js",
   "private": true,
-  "scripts": { "start": "electron ." },
-  "dependencies": { "@huggingface/transformers": "^3.0.0" },
-  "devDependencies": { "electron": "^33.0.0" }
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.0.0",
+    "node-llama-cpp": "^3.22.4"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
 }
