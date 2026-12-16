@@ -349,6 +349,11 @@ if (!app.requestSingleInstanceLock()) app.quit();
 // Opening her again while she is already in the menu bar brings her back, with her hello.
 app.on('second-instance', () => { showWidget(); if (state.win) state.win.webContents.send('greet'); });
 app.whenReady().then(() => {
+  // Cmd/Ctrl + Z, X, C, V and A only work in an Electron window when the app has an Edit menu, so give it one
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    { role: 'editMenu' },
+  ]));
   state.cfgFile = path.join(app.getPath('userData'), 'widget.json'); loadCfg();
   brain.init(path.join(app.getPath('userData'), 'models'), (id, pct) => { if (state.win) state.win.webContents.send('brain-progress', id, pct); });
   if (state.cfg.engine !== 'ollama' && !brain.has('mawazo')) brain.download('mawazo');   // everyone gets her own brain; Ollama is only a bonus

@@ -59,6 +59,7 @@
       o.lastWazo = id;
       return write() ? 'added' : 'error';
     },
+    sharedOf(key) { return (load().sharedPath || {})[key] || null; },
     isPublic(id) { return !!(load().pub || {})[id]; },
     setShared(key, id, path) { const o = load(); o.sharedPath = o.sharedPath || {}; o.sharedPath[key] = { path, wid: id }; return write(); },
     remove(id, src) {

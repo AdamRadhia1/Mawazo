@@ -253,7 +253,7 @@
     <input type="checkbox" id="mode" checked aria-label="Dark mode">
     <span class="switch" aria-hidden="true"></span>
   </label>
-  <a class="nav-about" href="#about">About Mawazo</a>
+  <a class="nav-about" href="about.html">About Mawazo</a>
 </nav>
 
 <main class="panel" aria-label="Your profile">
@@ -284,6 +284,7 @@
 <script src="label-embeddings.js"></script>
 <script src="scanner.js"></script>
 <script src="shared.js"></script>
+<script src="undo-stack.js"></script>
 <script>
   // Everything on this page saves itself as you type or pick a photo. There is no save button and no settings page.
   // Text is kept in localStorage and photos in IndexedDB, both on this device.
@@ -645,6 +646,7 @@
   document.body.appendChild(notice);
   let noticeTimer = 0;
   function tell(msg) { notice.textContent = msg; notice.hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { notice.hidden = true; }, 7000); }
+  MawazoUndo.note = tell;   // Cmd/Ctrl+Z and Cmd+Shift+Z say what they did
   // The lock sits in the bottom-right corner of every wazo: closed = private, open = public. Tap it to switch.
   const LOCKED = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1a0f0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1" fill="#1a0f0f"/></svg>';
   const UNLOCKED = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1a0f0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/><circle cx="12" cy="16" r="1" fill="#1a0f0f"/></svg>';
@@ -703,8 +705,10 @@
     if (!st.pub[id]) {
       st.pub[id] = true; flush(); paintVis(id);
       shareAll(id);
+      MawazoUndo.record({ label: 'made a wazo public', undo: () => togglePublic(id), redo: () => togglePublic(id) });
     } else {
       st.pub[id] = false; flush(); paintVis(id);
+      MawazoUndo.record({ label: 'made a wazo private', undo: () => togglePublic(id), redo: () => togglePublic(id) });
 
       ownKeys(id).forEach(unshareKey);
     }
@@ -732,17 +736,41 @@
     if (moved) { flush(); refreshAll(); }
   })();
 
-  function deleteWazo(id) {
-    const fig = wazosEl.children[id]; if (!fig) return;
-    const name = (st.wazo[id] || '').trim(), n = (st.saved[id] || []).length, photo = fig.querySelector('.wazo-card').classList.contains('has-img');
-    if ((name || n || photo) && !confirm('Delete "' + (name || 'this wazo') + '"' + (n ? ' and its ' + n + (n === 1 ? ' idea' : ' ideas') : '') + '?')) return;
-    const keys = ownKeys(id);
+  // Deleting a wazo can be undone with Cmd/Ctrl+Z: it keeps a snapshot (its name, ideas, cover, privacy and the picture files).
+  async function doDelete(id) {
+    const fig = wazosEl.children[id]; if (!fig) return null;
+    const keys = ownKeys(id), blobs = {};
+    for (const k of keys) { const b = await getImg(k); if (b) blobs[k] = b; }
+    const snap = { id, name: st.wazo[id] || '', saved: st.saved[id] || [], cover: st.covers[id], pub: !!st.pub[id], blobs };
     st.deleted[id] = true; st.wazo[id] = ''; delete st.saved[id]; delete st.pub[id]; keys.forEach(k => delImg(k)); save();
     paintVis(id); keys.forEach(unshareKey);   // a deleted wazo's photos, shared or not, are deleted too
     const done = () => { fig.hidden = true; fig.classList.remove('picked'); if (!visibleWazos()) setDeleting(false); };
     picked = -1; rmBtn.classList.remove('armed'); rmHint.textContent = 'Tap the wazo you want to delete';
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) done();
     else fig.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.92)' }], { duration: 240, easing: 'ease-in' }).onfinish = done;
+    return snap;
+  }
+  async function restoreWazo(sn) {
+    const id = sn.id, fig = wazosEl.children[id]; if (!fig) return;
+    for (const k of Object.keys(sn.blobs)) await putImg(k, sn.blobs[k]);
+    delete st.deleted[id]; st.wazo[id] = sn.name; st.saved[id] = sn.saved;
+    if (sn.cover) st.covers[id] = sn.cover;
+    if (sn.pub) st.pub[id] = true;
+    flush();
+    fig.hidden = false; fig.querySelector('.wazo-name').value = sn.name;
+    if (sn.blobs['wazo' + id]) show('wazo' + id, sn.blobs['wazo' + id]);   // an older, separate cover photo
+    paintVis(id); refreshWazo(id);
+    if (sn.pub) shareAll(id);
+  }
+  async function deleteWazo(id) {
+    const fig = wazosEl.children[id]; if (!fig) return;
+    const name = (st.wazo[id] || '').trim(), n = (st.saved[id] || []).length, photo = fig.querySelector('.wazo-card').classList.contains('has-img');
+    if ((name || n || photo) && !confirm('Delete "' + (name || 'this wazo') + '"' + (n ? ' and its ' + n + (n === 1 ? ' idea' : ' ideas') : '') + '?')) return;
+    const entry = { label: name ? 'deleted \u201c' + name + '\u201d' : 'deleted a wazo', snap: await doDelete(id) };
+    if (!entry.snap) return;
+    entry.undo = () => restoreWazo(entry.snap);
+    entry.redo = async () => { entry.snap = await doDelete(id); };
+    MawazoUndo.record(entry);
   }
 
   document.getElementById('addWazo').addEventListener('click', () => {

@@ -314,7 +314,7 @@
     <input type="checkbox" id="mode" checked aria-label="Dark mode">
     <span class="switch" aria-hidden="true"></span>
   </label>
-  <a class="nav-about" href="#about">About Mawazo</a>
+  <a class="nav-about" href="about.html">About Mawazo</a>
 </nav>
 
 <section class="panel" aria-label="Ideas board">
@@ -338,6 +338,7 @@
 <script src="pinterest.js"></script>
 <script src="wazo-store.js"></script>
 <script src="shared.js"></script>
+<script src="undo-stack.js"></script>
 <script>
   const body = document.body;
   const mode = document.getElementById('mode');
@@ -374,6 +375,7 @@
     clearTimeout(toastT); toastT = setTimeout(() => toast.classList.remove('show'), 3200);
   }
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  MawazoUndo.note = msg => showToast(esc(msg));   // Cmd/Ctrl+Z and Cmd+Shift+Z say what they did
   function refreshPill(wrap) {
     const w = WZ.last(), pill = wrap.querySelector('.wz-pill');
     wrap.classList.toggle('has-wz', !!w);
@@ -392,6 +394,12 @@
     else {
       flashPlus(wrap);
       showToast((r === 'dup' ? 'Already in ' : 'Saved to ') + esc(w.name) + ' <a href="profile.html">View</a>');
+      if (r !== 'dup') {
+        const d = wrap._d, id = w.id;
+        MawazoUndo.record({ label: 'saved an idea to ' + w.name,
+          undo: () => { WZ.remove(id, d.src); refreshPills(); },
+          redo: () => { WZ.add(id, d); refreshPills(); } });
+      }
     }
     refreshPills();
   }
@@ -997,13 +1005,32 @@
   // ---- Opening one of your wazos: the saved ideas show up in this same grid, with the same motion ----
   const viewParam = new URLSearchParams(location.search).get('wazo');
   const viewId = viewParam !== null && /^\d+$/.test(viewParam) ? +viewParam : -1;
-  function removeSaved(wrap) {
-    WZ.remove(viewId, wrap._d.orig || wrap._d.src);
+  const cardKey = w => w._d.orig || w._d.src;
+  const findCard = k => [...notes.querySelectorAll('.pic')].find(w => cardKey(w) === k);
+  // Takes an idea or photo out of the open wazo. Cmd/Ctrl+Z puts it back (a photo of your own comes back with its picture).
+  async function removeSaved(wrap, quiet) {
+    const d = wrap._d, orig = cardKey(wrap), id = viewId, own = orig.startsWith('idb:'), key = own ? orig.slice(4) : null;
+    const snap = own ? await WZ.blob(key) : null, wasShared = own && !!WZ.sharedOf(key);
+    WZ.remove(id, orig);
     flip(() => {
       if (sel === wrap) { lensStop(); unmark(wrap); sel = null; }
       wrap.remove();
     });
     refreshTitle();
+    if (quiet) return;
+    MawazoUndo.record({
+      label: own ? 'removed a photo' : 'removed an idea',
+      undo: async () => {
+        let src = d.src;
+        if (own) { if (!snap) return; await WZ.putBlob(key, snap); WZ.addOwn(id, key); src = URL.createObjectURL(snap); }
+        else WZ.add(id, { src: d.src, alt: d.alt, href: d.href, credit: d.credit });
+        setStatus('');
+        flip(() => notes.insertBefore(makeCard({ src, alt: d.alt, href: d.href, credit: d.credit, removable: true, orig }), notes.firstChild));
+        refreshTitle();
+        if (own && wasShared && WZ.isPublic(id)) shareOwn(key, snap);
+      },
+      redo: async () => { const w = findCard(orig); if (w) await removeSaved(w, true); }
+    });
   }
   function refreshTitle() {
     const w = WZ.get(viewId); if (!w) return;
@@ -1049,26 +1076,81 @@
     if (r.error) { showToast(esc(r.error)); return; }
     WZ.setShared(key, viewId, r.path);
   }
-  photoFiles.addEventListener('change', async () => {
-    const picked = [...photoFiles.files]; photoFiles.value = '';
+  // Puts one picture into the open wazo (kept on this device; shared too if the wazo is public).
+  async function addOwnToFolder(blob, keyIn) {
+    const key = keyIn || ('p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+    await WZ.putBlob(key, blob);
+    const r = WZ.addOwn(viewId, key);
+    if (r !== 'added') { WZ.dropOwn(key); return { error: r }; }
+    setStatus('');
+    flip(() => notes.insertBefore(makeCard({ src: URL.createObjectURL(blob), alt: 'My photo', href: '', credit: 'You', removable: true, orig: 'idb:' + key }), notes.firstChild));
+    if (WZ.isPublic(viewId)) shareOwn(key, blob);
+    return { key };
+  }
+  async function addPhotoFiles(picked) {
     if (!picked.length || viewId < 0) return;
     let added = 0, full = false;
     for (const f of picked) {
       try {
         const blob = await shrinkPhoto(f, 1400);
-        const key = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-        await WZ.putBlob(key, blob);
-        const r = WZ.addOwn(viewId, key);
-        if (r !== 'added') { WZ.dropOwn(key); if (r === 'full') { full = true; break; } continue; }
-        setStatus('');
-        flip(() => notes.insertBefore(makeCard({ src: URL.createObjectURL(blob), alt: 'My photo', href: '', credit: 'You', removable: true, orig: 'idb:' + key }), notes.firstChild));
+        const r = await addOwnToFolder(blob);
+        if (r.error) { if (r.error === 'full') { full = true; break; } continue; }
         added++;
-        if (WZ.isPublic(viewId)) shareOwn(key, blob);
+        const key = r.key;
+        MawazoUndo.record({ label: 'added a photo',
+          undo: async () => { const w = findCard('idb:' + key); if (w) await removeSaved(w, true); },
+          redo: async () => { await addOwnToFolder(blob, key); } });
       } catch (e) { /* not a readable picture: skip it */ }
     }
     refreshTitle();
     if (full) showToast('This wazo is full');
     else if (!added) showToast("Those files couldn't be read as pictures");
+  }
+  photoFiles.addEventListener('change', () => { const picked = [...photoFiles.files]; photoFiles.value = ''; addPhotoFiles(picked); });
+
+  // ---- Keyboard: copy and paste ----
+  const typing = t => !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  // Cmd/Ctrl+V in an open wazo: a picture on the clipboard is added as a photo; a link to a picture is saved as an idea.
+  document.addEventListener('paste', async e => {
+    if (viewId < 0 || typing(e.target)) return;
+    const cd = e.clipboardData; if (!cd) return;
+    const files = [...cd.files].filter(f => f.type.startsWith('image/'));
+    if (files.length) { e.preventDefault(); addPhotoFiles(files); return; }
+    const text = (cd.getData('text/plain') || '').trim();
+    if (!/^https?:\/\/\S+\.(?:jpe?g|png|gif|webp|avif)(?:\?\S*)?$/i.test(text)) return;
+    e.preventDefault();
+    const item = { src: text, alt: '', href: text, credit: 'Pasted link' }, r = WZ.add(viewId, item);
+    if (r === 'dup') { showToast('That picture is already in this wazo'); return; }
+    if (r !== 'added') { showToast(r === 'full' ? 'This wazo is full' : 'Could not save here'); return; }
+    setStatus('');
+    flip(() => notes.insertBefore(makeCard({ ...item, removable: true }), notes.firstChild));
+    refreshTitle();
+    MawazoUndo.record({ label: 'pasted a picture',
+      undo: async () => { const w = findCard(text); if (w) await removeSaved(w, true); },
+      redo: async () => { if (WZ.add(viewId, item) === 'added') { flip(() => notes.insertBefore(makeCard({ ...item, removable: true }), notes.firstChild)); refreshTitle(); } } });
+  });
+  // Cmd/Ctrl+C with a picture selected: copies its link. A photo of your own is copied as the picture itself.
+  document.addEventListener('copy', e => {
+    if (typing(e.target) || String(getSelection()) || !sel) return;
+    const d = sel._d, orig = d.orig || '';
+    if (orig.startsWith('idb:')) return;   // handled by the keydown below (the picture needs an async copy)
+    const link = d.href || d.src;
+    if (!link) return;
+    e.preventDefault(); e.clipboardData.setData('text/plain', link);
+    showToast('Link copied');
+  });
+  document.addEventListener('keydown', async e => {
+    if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || String(e.key).toLowerCase() !== 'c') return;
+    if (typing(e.target) || String(getSelection()) || !sel || !(sel._d.orig || '').startsWith('idb:')) return;
+    e.preventDefault();
+    try {
+      const blob = await WZ.blob(sel._d.orig.slice(4)); if (!blob) return;
+      const bmp = await createImageBitmap(blob), c = document.createElement('canvas');
+      c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+      const png = await new Promise(res => c.toBlob(res, 'image/png'));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      showToast('Photo copied');
+    } catch (err) { showToast("Couldn't copy the photo here"); }
   });
   if (viewId >= 0) startWazoView();
   else if (idea) { startFeed(idea); loadMore(); }
