@@ -130,6 +130,11 @@
     color: #1a0f0f;
   }
 
+  .wazo-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 0 0 20px; }
+  .wazo-head[hidden] { display: none; }
+  .wazo-head .wazo-title { margin: 0; }
+  .add-photos { padding: 11px 20px; border: 0; border-radius: 99px; background: #1a0f0f; color: #fff; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; }
+  .add-photos:hover { filter: brightness(1.25); }
   .wazo-title { margin: 0 0 20px; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
   .wazo-title small { font-size: 13px; opacity: .55; margin-left: 10px; text-transform: none; }
   .notes {
@@ -313,7 +318,11 @@
 </nav>
 
 <section class="panel" aria-label="Ideas board">
-  <h1 class="wazo-title" id="wazoTitle" hidden></h1>
+  <div class="wazo-head" id="wazoHead" hidden>
+    <h1 class="wazo-title" id="wazoTitle" hidden></h1>
+    <button type="button" class="add-photos" id="addPhotos">+ Add photos</button>
+    <input type="file" id="photoFiles" accept="image/*" multiple hidden>
+  </div>
   <div class="notes" id="notes"></div>
 </section>
 
@@ -1000,7 +1009,7 @@
     const w = WZ.get(viewId); if (!w) return;
     const n = notes.querySelectorAll('.pic:not(.scan-hit)').length;
     document.getElementById('wazoTitle').innerHTML = esc(w.name) + '<small>' + n + (n === 1 ? ' idea' : ' ideas') + '</small>';
-    if (!n && !notes.querySelector('.pic')) setStatus('Nothing saved here yet. Press + on any image to save it.');
+    if (!n && !notes.querySelector('.pic')) setStatus('Nothing here yet. Tap "+ Add photos" to upload from your computer, or press + on any image in your results to save it.');
   }
   async function startWazoView() {
     document.getElementById('reshuffle').style.display = 'none';
@@ -1009,7 +1018,7 @@
     if (!w) { setStatus("This wazo isn't here anymore."); return; }
     feed.ended = true; // no endless feed in here, just what was saved
     document.title = 'Mawazo — ' + w.name;
-    document.getElementById('wazoTitle').hidden = false;
+    document.getElementById('wazoTitle').hidden = false; document.getElementById('wazoHead').hidden = false;
     for (const it of w.items) {
       let src = it.src;
       if (it.own) {   // a photo the person added themselves: read it from this device
@@ -1022,6 +1031,45 @@
     if (!notes.children.length) setStatus('Nothing in this wazo yet. On your profile, tap the ⋯ button on it to add photos, or save ideas from the board with +.');
     refreshTitle();
   }
+  // ---- Adding your own photos from this computer to the wazo that is open ----
+  // Photos stay on this device. If the wazo is public, each one is scanned here and shared (errors are the only message).
+  const photoFiles = document.getElementById('photoFiles');
+  document.getElementById('addPhotos').addEventListener('click', () => photoFiles.click());
+  async function shrinkPhoto(file, max) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', .86));
+  }
+  async function shareOwn(key, blob) {
+    if (!window.MawazoShare) return;
+    const r = await MawazoShare.share(blob);
+    if (r.error) { showToast(esc(r.error)); return; }
+    WZ.setShared(key, viewId, r.path);
+  }
+  photoFiles.addEventListener('change', async () => {
+    const picked = [...photoFiles.files]; photoFiles.value = '';
+    if (!picked.length || viewId < 0) return;
+    let added = 0, full = false;
+    for (const f of picked) {
+      try {
+        const blob = await shrinkPhoto(f, 1400);
+        const key = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        await WZ.putBlob(key, blob);
+        const r = WZ.addOwn(viewId, key);
+        if (r !== 'added') { WZ.dropOwn(key); if (r === 'full') { full = true; break; } continue; }
+        setStatus('');
+        flip(() => notes.insertBefore(makeCard({ src: URL.createObjectURL(blob), alt: 'My photo', href: '', credit: 'You', removable: true, orig: 'idb:' + key }), notes.firstChild));
+        added++;
+        if (WZ.isPublic(viewId)) shareOwn(key, blob);
+      } catch (e) { /* not a readable picture: skip it */ }
+    }
+    refreshTitle();
+    if (full) showToast('This wazo is full');
+    else if (!added) showToast("Those files couldn't be read as pictures");
+  });
   if (viewId >= 0) startWazoView();
   else if (idea) { startFeed(idea); loadMore(); }
 </script>

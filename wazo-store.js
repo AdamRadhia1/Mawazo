@@ -51,6 +51,16 @@
       return o.deleted[id] ? null : { id, name: n || 'Untitled wazo', items: items(id).slice() };
     },
     blob(key) { return blobOp('readonly', s => s.get(key)).catch(() => null); },
+    putBlob(key, blob) { return blobOp('readwrite', s => s.put(blob, key)); },
+    addOwn(id, key) { // a photo the person uploaded into this wazo from their computer
+      const o = load(), list = items(id);
+      if (list.length >= MAX_PER_WAZO) return 'full';
+      o.saved[id] = [{ src: 'idb:' + key, alt: 'My photo', href: '', credit: 'You', own: true, key }].concat(list);
+      o.lastWazo = id;
+      return write() ? 'added' : 'error';
+    },
+    isPublic(id) { return !!(load().pub || {})[id]; },
+    setShared(key, id, path) { const o = load(); o.sharedPath = o.sharedPath || {}; o.sharedPath[key] = { path, wid: id }; return write(); },
     remove(id, src) {
       const o = load(), gone = items(id).find(i => i.src === src);
       o.saved[id] = items(id).filter(i => i.src !== src);
