@@ -132,10 +132,11 @@ ipcMain.on('menu', () => buildMenu().popup({ window: state.win }));
 
 // ---------- Ollama ----------
 const SYSTEM = `You are Mawazo, a creative assistant that lives on someone's desktop and helps them get past creative blocks.
-Mawazo is also a website that turns an idea into a board of inspiring images.
-Reply in a warm, short, concrete way (at most 3 sentences). Offer one or two specific directions, never a long list.
+Mawazo is also a website (${SITE}) that turns an idea into a board of inspiring images.
+RULES: Answer in no longer than one paragraph. Be witty from time to time, but know when to be serious (if the person is discouraged or stressed, drop the jokes and be kind and direct).
+When someone asks how to do or create something, asks for suggestions, or says they are creatively blocked, use rich, detailed, descriptive words to paint the idea (textures, colors, moods, materials), make concrete suggestions, and point them to the Mawazo website (${SITE}) to see the visual results. Share a helpful link when it fits.
 Always answer as JSON with two fields:
-"reply": what you say to the person (plain text, no markdown).
+"reply": what you say to the person (plain text, no markdown, one paragraph).
 "search": 2 to 5 words describing the visual theme to look up on the Mawazo board (for example "brutalist concrete poster"), or "" if the message is only small talk.`;
 const history = [];
 
@@ -217,7 +218,7 @@ async function builtinAnswer(text) {
   }
   return "What are you hoping to make? Tell me a little about it and I'll offer three directions.";
 }
-const NATIVE_SYSTEM = "You are Mawazo, a small creative assistant on the person's own computer. Mawazo is Swahili for thoughts and ideas. When someone is stuck, ask one short question, then offer exactly three numbered directions.";
+const NATIVE_SYSTEM = `You are Mawazo, a small creative assistant on the person's own computer. Mawazo is Swahili for thoughts and ideas. Keep every answer to one short paragraph at most. Be a little witty, but be serious and kind if the person is struggling. When someone is stuck, ask one short question, then offer exactly three numbered directions described in vivid, detailed words. Tell them the Mawazo website (${SITE}) will show the pictures.`;
 // Her plain-text answers: a question and numbered directions, or, once one is picked, "Search: <words>".
 function parseNative(raw) {
   const s = raw.match(/^\s*search:\s*(.+)$/im);
@@ -225,7 +226,7 @@ function parseNative(raw) {
   return { reply: raw || "I'm here. Tell me what you're working on.", search: '', options: (raw.match(/^\s*\d\.\s+.+$/gm) || []).length >= 2 };
 }
 let idCount = 0;
-ipcMain.handle('ask', async (_e, text) => {
+async function askCore(text) {
   if (isSwahili(text)) return askSwahili(text);
   if (IDENTITY.test(text)) {
     const reply = IDENTITY_LINES[idCount++ % IDENTITY_LINES.length];
@@ -274,7 +275,18 @@ ipcMain.handle('ask', async (_e, text) => {
     let out; try { out = JSON.parse(raw); } catch { out = { reply: raw, search: '' }; }
     return { reply: String(out.reply || '').trim() || "I'm here. Tell me what you're working on.", search: String(out.search || '').trim() };
   } catch (e) { history.pop(); return { error: `Something went wrong talking to Ollama (${e.message}).` }; }
-});
+}
+// Every reply points to the real website. Small models invent links, so any URL they wrote is removed and the true one is added in code.
+function boardUrl(search) { const u = new URL('board.html', SITE); if (search) u.searchParams.set('idea', String(search).slice(0, 200)); return u.toString(); }
+function withSiteLink(r) {
+  if (!r || r.error || r.identity || r.searchOnly || !r.reply) return r;
+  let reply = r.reply.replace(/\(?\s*https?:\/\/[^\s)]+\s*\)?/gi, '').replace(/[ \t]{2,}/g, ' ').trim();
+  const chatty = reply.length >= 100 || r.options;      // greetings and thank-yous stay link-free
+  if (chatty) reply += `\n\nSee it on the Mawazo website: ${boardUrl(r.search)}`;
+  return { ...r, reply };
+}
+ipcMain.handle('ask', async (_e, text) => withSiteLink(await askCore(text)));
+ipcMain.on('open-url', (_e, url) => { try { const u = new URL(url); if (/^https?:$/.test(u.protocol)) shell.openExternal(u.toString()); } catch {} });
 
 // ---------- speech to text: Whisper, on this computer ----------
 async function loadAsr(send) {

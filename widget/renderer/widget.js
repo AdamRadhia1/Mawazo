@@ -46,7 +46,14 @@
     for (const l of lines) {
       const m = options && l.match(/^\s*(\d)\.\s+(.*)$/);
       if (m) { hasOptions = true; const b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = `${m[1]}. ${m[2]}`; b.addEventListener('click', () => { fromVoice = false; ask(m[1]); }); reply.appendChild(b); }
-      else if (l.trim()) { const p = document.createElement('p'); p.textContent = l; reply.appendChild(p); }
+      else if (l.trim()) {
+        const p = document.createElement('p');
+        l.split(/(https?:\/\/[^\s)]+)/).forEach((part, i) => {
+          if (i % 2) { const a = document.createElement('a'); a.href = '#'; a.textContent = part; a.className = 'link'; a.addEventListener('click', e => { e.preventDefault(); window.mawazo.openUrl(part); }); p.appendChild(a); }
+          else if (part) p.appendChild(document.createTextNode(part));
+        });
+        reply.appendChild(p);
+      }
     }
     reply.hidden = !text; fit();
   }
