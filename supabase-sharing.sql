@@ -28,6 +28,10 @@ create policy "member deletes own" on shared_images for delete to authenticated 
 drop policy if exists "member uploads own folder" on storage.objects;
 create policy "member uploads own folder" on storage.objects for insert to authenticated
   with check (bucket_id = 'shared' and (storage.foldername(name))[1] = auth.uid()::text);
+-- Deleting a file also needs permission to see it, so members can see (list) only their own folder.
+drop policy if exists "member sees own files" on storage.objects;
+create policy "member sees own files" on storage.objects for select to authenticated
+  using (bucket_id = 'shared' and (storage.foldername(name))[1] = auth.uid()::text);
 drop policy if exists "member deletes own files" on storage.objects;
 create policy "member deletes own files" on storage.objects for delete to authenticated
   using (bucket_id = 'shared' and (storage.foldername(name))[1] = auth.uid()::text);
