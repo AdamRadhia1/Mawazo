@@ -532,11 +532,13 @@
       body.appendChild(row);
     }
     if (ideas.length) {
-      label('From your saved ideas');
+      label(gradients ? 'From your saved ideas' : 'From this folder');
       const grid = document.createElement('div'); grid.className = 'pk-ideas';
       ideas.forEach(it => {
         const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', it.alt || 'Saved idea');
-        b.style.backgroundImage = 'url("' + encUrl(it.src) + '")';
+        if (it.own) {   // a photo of your own is kept on this device: read it from there
+          getImg(it.key).then(blob => { if (blob) b.style.backgroundImage = 'url("' + URL.createObjectURL(blob) + '")'; });
+        } else b.style.backgroundImage = 'url("' + encUrl(it.src) + '")';
         b.addEventListener('click', () => { closePicker(); onIdea(it.src); });
         grid.appendChild(b);
       });
@@ -551,7 +553,8 @@
     const all = [], seen = new Set();
     Object.keys(st.saved).forEach(k => { if (!st.deleted[k]) (st.saved[k] || []).forEach(it => { if (!seen.has(it.src)) { seen.add(it.src); all.push(it); } }); });
     openPicker({
-      title: 'Banner', gradients: true, ideas: all.slice(0, 60),
+      title: 'Banner', gradients: true, ideas: all.filter(it => !it.own).slice(0, 60),   // the banner uses web images, not photos kept on this device
+     
       onGradient: i => { clearPhoto('cover', cover); st.banner = { type: 'gradient', id: i }; applyBanner(); save(); },
       onIdea: src => { clearPhoto('cover', cover); st.banner = { type: 'idea', src }; applyBanner(); save(); },
       onFile: () => { fileEl.dataset.key = 'cover'; fileEl.click(); }
@@ -560,7 +563,7 @@
   function openWazoPicker(id) {
     const card = wazosEl.children[id].querySelector('.wazo-card');
     openPicker({
-      title: (st.wazo[id] || '').trim() || 'Cover photo', gradients: false, ideas: (st.saved[id] || []).filter(i => !i.own),
+      title: (st.wazo[id] || '').trim() || 'Cover photo', gradients: false, ideas: st.saved[id] || [],
       onIdea: src => { clearPhoto('wazo' + id, card); st.covers[id] = src; save(); refreshWazo(id); },
       onFile: () => { fileEl.dataset.key = 'wazo' + id; fileEl.click(); }
     });
@@ -571,14 +574,14 @@
   // Pressing a wazo asks what to do with it: pick a cover photo from your device, or delete it
   const menu = document.createElement('div');
   menu.className = 'wz-menu'; menu.setAttribute('role', 'menu'); menu.hidden = true;
-  menu.innerHTML = '<button type="button" role="menuitem" data-act="idea">Pick a saved idea</button><button type="button" role="menuitem" data-act="addphotos">Add photos</button><button type="button" role="menuitem" data-act="photo"></button><button type="button" role="menuitem" data-act="privacy"></button><button type="button" role="menuitem" data-act="delete" class="danger">Delete wazo</button>';
+  menu.innerHTML = '<button type="button" role="menuitem" data-act="idea">Pick a cover from this folder</button><button type="button" role="menuitem" data-act="addphotos">Add photos</button><button type="button" role="menuitem" data-act="photo"></button><button type="button" role="menuitem" data-act="privacy"></button><button type="button" role="menuitem" data-act="delete" class="danger">Delete wazo</button>';
   panel.appendChild(menu);
   let menuId = -1;
   function closeMenu() { menu.hidden = true; menuId = -1; }
   function openMenu(id, card) {
     menuId = id;
     menu.querySelector('[data-act="photo"]').textContent = card.classList.contains('has-img') ? 'Change cover photo' : 'Set a cover photo';
-    menu.querySelector('[data-act="idea"]').hidden = !(st.saved[id] || []).some(i => !i.own);
+    menu.querySelector('[data-act="idea"]').hidden = !(st.saved[id] || []).length;
     menu.querySelector('[data-act="privacy"]').textContent = st.pub[id] ? 'Make private (add the lock)' : 'Make public (remove the lock)';
     menu.hidden = false;
     const r = card.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
