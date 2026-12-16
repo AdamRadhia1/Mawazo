@@ -225,6 +225,14 @@ function parseNative(raw) {
   if (s) return { reply: '', search: s[1].replace(/[,.;]+/g, ' ').trim().split(/\s+/).slice(0, 6).join(' '), searchOnly: true };
   return { reply: raw || "I'm here. Tell me what you're working on.", search: '', options: (raw.match(/^\s*\d\.\s+.+$/gm) || []).length >= 2 };
 }
+// Questions about who she is are answered here, so she always says her name (the small model forgets it about one time in four).
+const IDENTITY = /^\s*(?:hey,?\s+|hi,?\s+|so,?\s+)?(?:who\s+(?:are|r)\s+(?:you|u)(?:\s+(?:exactly|again))?|what(?:'s|\s+is)\s+your\s+name|what\s+are\s+you(?:\s+called)?|tell\s+me\s+(?:about|who)\s+(?:yourself|you\s+are)|introduce\s+yourself|can\s+you\s+introduce\s+yourself|who\s+am\s+i\s+talking\s+to)[\s?.!]*$/i;
+const IDENTITY_LINES = [
+  `I'm Mawazo, a creative assistant for people who feel stuck. Mawazo is Swahili for thoughts and ideas. Tell me what you are making and I'll offer some directions, and the Mawazo website (${SITE}) will show you the pictures.`,
+  `My name is Mawazo, and finding your next idea is my whole job. What's on your mind? Once we have a direction, the Mawazo website (${SITE}) turns it into a board of images.`,
+  `I'm Mawazo, a small helper for creative blocks that lives on your computer. What are you trying to make?`,
+];
+const ideas = require('./ideas');
 let idCount = 0;
 async function askCore(text) {
   if (isSwahili(text)) return askSwahili(text);
@@ -235,6 +243,15 @@ async function askCore(text) {
     return { reply, search: '', options: false, identity: true };
   }
   state.lastLang = 'en';
+  // Blank or vague ("help me", "I don't know what to create", "help me with logos", or "shuffle" after one): ideas right away, no model needed.
+  const req = ideas.detect(text, state.lastIdea);
+  if (req) {
+    const out = ideas.make(req, state.lastIdea);
+    state.lastIdea = out.state;
+    history.push({ role: 'user', content: text }, { role: 'assistant', content: out.reply });
+    return { reply: out.reply, search: out.search, options: false, shuffle: true };
+  }
+  state.lastIdea = null;
   // Which brain answers. Ollama is optional: if it is running and has a Mawazo model (for example one you trained yourself),
   // she uses that. Otherwise she uses her own built-in brain, which needs nothing installed.
   let model = null;
@@ -278,14 +295,22 @@ async function askCore(text) {
 }
 // Every reply points to the real website. Small models invent links, so any URL they wrote is removed and the true one is added in code.
 function boardUrl(search) { const u = new URL('board.html', SITE); if (search) u.searchParams.set('idea', String(search).slice(0, 200)); return u.toString(); }
-function withSiteLink(r) {
+const FILLER = new Set('i im i\'m am a an the to for my me how do does can could you your please pls help need want make making create creating with is are and of on in it its what some any give idea ideas something about would like should get so just really very totally completely stuck blocked block'.split(' '));
+// When the model gave no search words, use the important words of what the person asked.
+function deriveQuery(text) {
+  const w = String(text || '').toLowerCase().replace(/[^a-z0-9' -]/g, ' ').split(/\s+/).filter(x => x && !FILLER.has(x) && x.length > 1);
+  return [...new Set(w)].slice(0, 5).join(' ');
+}
+function withSiteLink(r, text) {
   if (!r || r.error || r.identity || r.searchOnly || !r.reply) return r;
   let reply = r.reply.replace(/\(?\s*https?:\/\/[^\s)]+\s*\)?/gi, '').replace(/[ \t]{2,}/g, ' ').trim();
   const chatty = reply.length >= 100 || r.options;      // greetings and thank-yous stay link-free
-  if (chatty) reply += `\n\nSee it on the Mawazo website: ${boardUrl(r.search)}`;
-  return { ...r, reply };
+  if (!chatty) return { ...r, reply };
+  const search = r.search || deriveQuery(text);
+  reply += `\n\nOpening the Mawazo website with your results: ${boardUrl(search)}`;
+  return { ...r, reply, search, open: !!search };    // open: the widget opens that page by itself
 }
-ipcMain.handle('ask', async (_e, text) => withSiteLink(await askCore(text)));
+ipcMain.handle('ask', async (_e, text) => withSiteLink(await askCore(text), text));
 ipcMain.on('open-url', (_e, url) => { try { const u = new URL(url); if (/^https?:$/.test(u.protocol)) shell.openExternal(u.toString()); } catch {} });
 
 // ---------- speech to text: Whisper, on this computer ----------

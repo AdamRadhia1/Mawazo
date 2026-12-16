@@ -77,6 +77,11 @@
       fromVoice = false; idea.value = ''; setTimeout(() => window.mawazo.openSite(r.search), 1200); return;
     }
     say(r.reply, r.options); lastSearch = r.search || text;
+    if (r.open && r.search) setTimeout(() => window.mawazo.openSite(r.search), 1500);   // the board opens by itself with the results
+    if (r.shuffle) {               // blank-idea replies come with a shuffle button
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'opt shuffle'; b.textContent = '↻ Shuffle for a new idea';
+      b.addEventListener('click', () => { fromVoice = false; ask('shuffle'); }); reply.appendChild(b);
+    }
     if (r.search) { actions.hidden = false; fit(); }
     // after the directions, keep listening so the person can just say "two"
     if (fromVoice && r.options) { if (listening) wake(); } else fromVoice = false; idea.value = '';

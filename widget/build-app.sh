@@ -11,7 +11,7 @@ cp -R node_modules/electron/dist/Electron.app "$APP"
 R="$APP/Contents/Resources"
 rm -rf "$R/default_app.asar"
 mkdir -p "$R/app"
-cp main.js preload.js brain.js package.json "$R/app/"
+cp main.js preload.js brain.js ideas.js package.json "$R/app/"
 cp -R renderer "$R/app/renderer"
 rm -f "$R/app/renderer/assets/greeting.m4a"; rm -rf "$R/app/renderer/assets/voice"; find "$R/app" -name .DS_Store -delete
 # production dependencies only
