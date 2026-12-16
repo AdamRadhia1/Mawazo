@@ -366,13 +366,22 @@
     fileEl.value = '';
     if (!f || !targets[key]) return;
     try {
+      if (key.startsWith('wazo')) {   // a wazo's cover is a photo IN its folder, so it can be found, shared and saved like any other
+        const wid = +key.slice(4);
+        const blob = await shrink(f, 1400);
+        const item = await addOwnPhoto(wid, blob);
+        st.covers[wid] = item.src;
+        clearPhoto(key, targets[key].el);   // drop an older, separate cover photo
+        unshareKey(key);
+        flush(); refreshWazo(wid);
+        if (st.pub[wid]) shareWazo(wid, item.key, blob);
+        return;
+      }
       const blob = await shrink(f, targets[key].max);
       show(key, blob);   // appears straight away
       putImg(key, blob); // and is saved
       if (key === 'cover') st.banner = { type: 'file' };
-      else if (key.startsWith('wazo')) { delete st.covers[key.slice(4)]; refreshWazo(+key.slice(4)); }
       save();
-      if (key.startsWith('wazo') && st.pub[+key.slice(4)]) shareWazo(+key.slice(4), key, blob);   // a public wazo shares its new photo
     } catch (e) { /* not a readable image: leave things as they were */ }
   });
   const cover = document.getElementById('cover'), avatar = document.getElementById('avatar');
@@ -595,6 +604,14 @@
   addEventListener('scroll', closeMenu, { passive: true });
 
   // ---------- Adding your own photos to a wazo ----------
+  // Stores a picture on this device and lists it in the wazo's folder. Returns the folder item.
+  async function addOwnPhoto(id, blob) {
+    const key = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    await putImg(key, blob);
+    const item = { src: 'idb:' + key, alt: 'My photo', href: '', credit: 'You', own: true, key };
+    st.saved[id] = [item].concat(st.saved[id] || []);
+    return item;
+  }
   // Photos you add live on this device (like the cover photo) and show in the wazo next to your saved ideas.
   const filesEl = document.getElementById('files');
   filesEl.addEventListener('change', async () => {
@@ -606,11 +623,9 @@
     for (const f of picked.slice(0, room)) {
       try {
         const blob = await shrink(f, 1400);
-        const key = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-        await putImg(key, blob);
-        st.saved[id] = [{ src: 'idb:' + key, alt: 'My photo', href: '', credit: 'You', own: true, key }].concat(st.saved[id] || []);
+        const item = await addOwnPhoto(id, blob);
         flush(); refreshWazo(id); added++;
-        if (st.pub[id] && await shareWazo(id, key, blob)) shared++;
+        if (st.pub[id] && await shareWazo(id, item.key, blob)) shared++;
       } catch (e) { /* not a readable picture: skip it */ }
     }
     if (!added) tell(picked.length && !room ? 'This wazo is full.' : "Those files couldn't be read as pictures.");
@@ -696,6 +711,23 @@
     const rec = st.sharedPath[k];
     if (rec && typeof rec === 'object' && (!st.pub[rec.wid] || st.deleted[rec.wid] || !ownKeys(rec.wid).includes(k))) unshareKey(k);
   });
+
+  // Earlier versions kept a wazo's cover photo apart from its folder. Move each one into its folder (once), so a cover is always a photo in it.
+  (async function migrateCovers() {
+    let moved = false;
+    for (let id = 0; id < st.wazo.length; id++) {
+      const b = await getImg('wazo' + id);
+      if (!b || st.deleted[id]) continue;
+      const item = await addOwnPhoto(id, b);
+      st.covers[id] = item.src;
+      const card = wazosEl.children[id] && wazosEl.children[id].querySelector('.wazo-card');
+      if (card) clearPhoto('wazo' + id, card); else delImg('wazo' + id);
+      if (st.pub[id] && st.sharedPath['wazo' + id]) await shareWazo(id, item.key, b);   // a shared cover stays shared, now as a folder photo
+      unshareKey('wazo' + id);
+      moved = true;
+    }
+    if (moved) { flush(); refreshAll(); }
+  })();
 
   function deleteWazo(id) {
     const fig = wazosEl.children[id]; if (!fig) return;
