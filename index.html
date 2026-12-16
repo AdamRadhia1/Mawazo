@@ -130,7 +130,7 @@
 
   // ---------- Playlist (lives here, so it keeps playing between pages) ----------
   const PKEY = 'mawazo-playlist';
-  let pl = { songs: ['THE INTERNET: HOLD ON', 'DRAKE: A KEEPER', 'KENDRICK LAMAR: MAN AT THE GARDEN', '', '', '', ''], files: [] };
+  let pl = { songs: ['', '', '', '', '', '', ''], files: [] };
   try {
     const raw = localStorage.getItem(PKEY);
     if (raw) Object.assign(pl, JSON.parse(raw));
@@ -140,6 +140,9 @@
     }
   } catch (e) { /* first visit or blocked storage */ }
   if (!Array.isArray(pl.files)) pl.files = [];
+  // the starter songs earlier versions put in everyone's playlist are gone: a playlist holds only what the person added
+  { const starter = ['THE INTERNET: HOLD ON', 'DRAKE: A KEEPER', 'KENDRICK LAMAR: MAN AT THE GARDEN'];
+    pl.songs = pl.songs.map((t, i) => !pl.files[i] && starter.includes(t) ? '' : t); }
   let saveTimer = 0;
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 250); };
   function flush() { clearTimeout(saveTimer); try { localStorage.setItem(PKEY, JSON.stringify(pl)); } catch (e) { /* storage full or blocked */ } }
