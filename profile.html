@@ -304,6 +304,7 @@
     deleted: {}, // wazo slots that were removed: { wazoIndex: true }
     covers: {}, // a saved idea chosen as a wazo's cover: { wazoIndex: imageUrl }
     pub: {}, // wazos whose uploaded photo is shared with other members: { wazoIndex: true }. Everything else is private.
+    sharingTold: false, // the one-time explanation of public wazos has been shown
     sharedPath: {}, // where each shared photo lives on the server, so it can be deleted again: { wazoIndex: path }
     banner: null // { type: 'gradient', id } | { type: 'idea', src } | { type: 'file' } | null for the default
   });
@@ -372,7 +373,7 @@
       if (key === 'cover') st.banner = { type: 'file' };
       else if (key.startsWith('wazo')) { delete st.covers[key.slice(4)]; refreshWazo(+key.slice(4)); }
       save();
-      if (key.startsWith('wazo') && st.pub[+key.slice(4)]) shareWazo(+key.slice(4), key, blob).then(ok => ok && tell(SHARED_MSG));   // a public wazo shares its new photo
+      if (key.startsWith('wazo') && st.pub[+key.slice(4)]) shareWazo(+key.slice(4), key, blob);   // a public wazo shares its new photo
     } catch (e) { /* not a readable image: leave things as they were */ }
   });
   const cover = document.getElementById('cover'), avatar = document.getElementById('avatar');
@@ -404,7 +405,9 @@
     }, true);
     fig.hidden = !!st.deleted[id];
     bindPhoto('wazo' + id, document.createElement('span'), card, 700); // the card opens a menu; the menu starts the photo picker
-    card.addEventListener('click', () => { location.href = 'board.html?wazo=' + id; });   // one click opens the folder
+    const openFolder = () => { location.href = 'board.html?wazo=' + id; };
+    card.addEventListener('click', openFolder);      // one click opens the folder
+    card.addEventListener('dblclick', openFolder);  // so does a double click, including on an empty wazo
     return fig;
   }
   const encUrl = u => String(u).replace(/"/g, '%22');
@@ -578,11 +581,11 @@
     const b = e.target.closest('button'); if (!b) return;
     const id = menuId; closeMenu();
     if (b.dataset.act === 'photo') {
-      if (st.pub[id] && !confirm('This wazo is public. The photo you upload will be shared with other Mawazo members and can appear in their search results when it matches. Continue?')) return;
+      if (st.pub[id] && !confirmShare()) return;
       fileEl.dataset.key = 'wazo' + id; fileEl.click();
     }
     else if (b.dataset.act === 'addphotos') {
-      if (st.pub[id] && !confirm('This wazo is public. The photos you add will be shared with other Mawazo members and can appear in their search results when they match. Continue?')) return;
+      if (st.pub[id] && !confirmShare()) return;
       filesEl.dataset.id = id; filesEl.click();
     }
     else if (b.dataset.act === 'privacy') togglePublic(id);
@@ -609,12 +612,12 @@
         await putImg(key, blob);
         st.saved[id] = [{ src: 'idb:' + key, alt: 'My photo', href: '', credit: 'You', own: true, key }].concat(st.saved[id] || []);
         flush(); refreshWazo(id); added++;
-        if (st.pub[id]) { tell('Scanning your photo on this device before sharing it…'); if (await shareWazo(id, key, blob)) shared++; }
+        if (st.pub[id]) { tell('Scanning your photo on this device before sharing it…'); if (await shareWazo(id, key, blob)) { shared++; notice.hidden = true; } }
       } catch (e) { /* not a readable picture: skip it */ }
     }
     if (!added) tell(picked.length && !room ? 'This wazo is full.' : "Those files couldn't be read as pictures.");
-    else if (st.pub[id] && shared) tell(shared === 1 ? SHARED_MSG : shared + ' photos shared. They can now appear in other members’ search results when they match. Make the wazo private to take them back.');
-    else if (!st.pub[id]) tell(added + (added === 1 ? ' photo' : ' photos') + ' added. This wazo is private, so only you can see ' + (added === 1 ? 'it' : 'them') + '.');
+
+
   });
 
   // ---------- Public or private wazos ----------
@@ -626,7 +629,12 @@
   document.body.appendChild(notice);
   let noticeTimer = 0;
   function tell(msg) { notice.textContent = msg; notice.hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { notice.hidden = true; }, 7000); }
-  const SHARED_MSG = 'Shared. This photo can now appear in other members’ search results when it matches. Make the wazo private to take it back.';
+  // The "this will be shared" explanation is shown one time only; after that the lock tells the story.
+  function confirmShare() {
+    if (st.sharingTold) return true;
+    if (!confirm('Public wazos share their photos.\n\nWhen a wazo is public, the photos you add to it are scanned on your device for keywords, then shared with other Mawazo members. They can appear in their search results when they match. Your name is never attached. You can make a wazo private again at any time and its shared copies are deleted.\n\nWe only tell you this once.')) return false;
+    st.sharingTold = true; flush(); return true;
+  }
   // The lock sits in the bottom-right corner of every wazo: closed = private, open = public. Tap it to switch.
   const LOCKED = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1a0f0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1" fill="#1a0f0f"/></svg>';
   const UNLOCKED = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1a0f0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/><circle cx="12" cy="16" r="1" fill="#1a0f0f"/></svg>';
@@ -679,19 +687,18 @@
     for (const key of ownKeys(id)) {
       if (st.sharedPath[key]) continue;
       const b = await getImg(key); if (!b) continue;
-      if (await shareWazo(id, key, b)) n++; else return;
+      if (await shareWazo(id, key, b)) n++; else return;   // shareWazo shows its own error
     }
-    if (n) tell(n === 1 ? SHARED_MSG : n + ' photos shared. They can now appear in other members’ search results when they match. Make the wazo private to take them back.');
-    else tell('This wazo is public. Photos you add to it will be shared with other members.');
+    notice.hidden = true;   // done: the lock already shows this wazo is public
   }
   async function togglePublic(id) {
     if (!st.pub[id]) {
-      if (!confirm('Make this wazo public?\n\nThe photos you add to it are scanned on your device for keywords, then shared with other Mawazo members. They can appear in their search results when they match what they look for. Your name is never attached. You can make it private again at any time and the shared copies are deleted.')) return;
+      if (!confirmShare()) return;
       st.pub[id] = true; flush(); paintVis(id);
       shareAll(id);
     } else {
       st.pub[id] = false; flush(); paintVis(id);
-      tell('This wazo is private again. Its shared photos are being removed.');
+
       ownKeys(id).forEach(unshareKey);
     }
   }
