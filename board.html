@@ -7,6 +7,7 @@
   else addEventListener('pageshow', () => parent.postMessage({ mawazo: 1, name: location.pathname.split('/').pop() || 'home.html', search: location.search, title: document.title }, '*'));
 </script>
 <meta charset="UTF-8">
+<script src="nav-trail.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mawazo — Board</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -287,6 +288,7 @@
     .pic.selected, .pic.selected.wide { grid-column: 1 / -1; }
     .site-privacy { left: 20px; bottom: 24px; }
   }
+  .title-link { color: inherit; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -1035,7 +1037,7 @@
   function refreshTitle() {
     const w = WZ.get(viewId); if (!w) return;
     const n = notes.querySelectorAll('.pic:not(.scan-hit)').length;
-    document.getElementById('wazoTitle').innerHTML = esc(w.name) + '<small>' + n + (n === 1 ? ' idea' : ' ideas') + '</small>';
+    document.getElementById('wazoTitle').innerHTML = '<a class="title-link" href="board.html?wazo=' + viewId + '">' + esc(w.name) + '</a><small>' + n + (n === 1 ? ' idea' : ' ideas') + '</small>';
     if (!n && !notes.querySelector('.pic')) setStatus('Nothing here yet. Tap "+ Add photos" to upload from your computer, or press + on any image in your results to save it.');
   }
   async function startWazoView() {

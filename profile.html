@@ -7,6 +7,7 @@
   else addEventListener('pageshow', () => parent.postMessage({ mawazo: 1, name: location.pathname.split('/').pop() || 'home.html', search: location.search, title: document.title }, '*'));
 </script>
 <meta charset="UTF-8">
+<script src="nav-trail.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mawazo — Profile</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -292,10 +293,7 @@
   const mode = document.getElementById('mode');
   mode.addEventListener('change', () => body.classList.toggle('light', !mode.checked));
 
-  // Back goes to wherever you came from on this site, else the home page.
-  document.getElementById('back').addEventListener('click', e => {
-    if (history.length > 1 && document.referrer.startsWith(location.origin)) { e.preventDefault(); history.back(); }
-  });
+  // Back is handled by nav-trail.js (returns to the page you were on; results pages go to the landing page).
 
   // ---------- Autosaved text ----------
   const KEY = 'mawazo-profile';

@@ -7,6 +7,7 @@
   else addEventListener('pageshow', () => parent.postMessage({ mawazo: 1, name: location.pathname.split('/').pop() || 'home.html', search: location.search, title: document.title }, '*'));
 </script>
 <meta charset="UTF-8">
+<script src="nav-trail.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About Mawazo · Mawazo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -156,14 +157,15 @@
     .panel h2 { font-size: 24px; }
     .panel { min-height: 0; }
   }
+  .title-link { color: inherit; text-decoration: none; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>About Mawazo</h1>
+  <h1><a href="about.html" class="title-link">About Mawazo</a></h1>
   <nav>
-    <a href="home.html">Back</a>
+    <a href="home.html" data-back>Back</a>
     <a href="profile.html">Profile</a>
     <label class="mode">
       <span>Dark mode</span>
