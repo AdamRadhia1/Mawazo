@@ -65,7 +65,20 @@
     display: block; width: 100%; height: 39px; padding: 0 7px; margin: 0; box-sizing: border-box;
     background: #94cbe485; border: 1px solid #000; border-radius: 0; margin-top: -1px; font-size: 14px; letter-spacing: 0;
   }
-  .song:first-child { margin-top: 0; }
+  .srow { position: relative; margin-top: -1px; }
+  .srow .song { margin-top: 0; padding-right: 34px; text-overflow: ellipsis; }
+  .song::placeholder { color: #fff; opacity: .45; }
+  .rm { position: absolute; right: 0; top: 0; width: 34px; height: 100%; padding: 0; border: 0; background: none; font-size: 18px; line-height: 1; opacity: .7; }
+  .rm:hover { opacity: 1; }
+  .srow.empty .rm { display: none; }
+  .finder { position: sticky; top: 0; z-index: 1; }
+  .finder .song { background: #fff; color: #1b1140; text-transform: uppercase; }
+  .finder .song::placeholder { color: #1b1140; opacity: .55; }
+  .hit { display: block; width: 100%; min-height: 39px; padding: 5px 7px; margin-top: -1px; box-sizing: border-box; text-align: left; font-size: 13px; line-height: 1.25; background: #94cbe485; border: 1px solid #000; border-radius: 0; }
+  .hit:hover, .hit:focus-visible { background: #c8b6ffb0; }
+  .hit small { display: block; font-size: 11px; opacity: .75; }
+  .hit-note { padding: 10px 7px; font-size: 12px; background: #4c23d2cc; border: 1px solid #000; margin-top: -1px; }
+  .list.searching .srow, .list.searching .add-song { display: none; }
   .song.playing { background: #c8b6ffb0; }
   .song[readonly] { cursor: pointer; }
   .song.nofind { animation: shake .4s; }
@@ -130,7 +143,7 @@
 
   // ---------- Playlist (lives here, so it keeps playing between pages) ----------
   const PKEY = 'mawazo-playlist';
-  let pl = { songs: ['', '', '', '', '', '', ''], files: [] };
+  let pl = { songs: ['', '', '', '', '', '', ''], files: [], urls: [] };
   try {
     const raw = localStorage.getItem(PKEY);
     if (raw) Object.assign(pl, JSON.parse(raw));
@@ -140,6 +153,7 @@
     }
   } catch (e) { /* first visit or blocked storage */ }
   if (!Array.isArray(pl.files)) pl.files = [];
+  if (!Array.isArray(pl.urls)) pl.urls = [];
   // the starter songs earlier versions put in everyone's playlist are gone: a playlist holds only what the person added
   { const starter = ['THE INTERNET: HOLD ON', 'DRAKE: A KEEPER', 'KENDRICK LAMAR: MAN AT THE GARDEN'];
     pl.songs = pl.songs.map((t, i) => !pl.files[i] && starter.includes(t) ? '' : t); }
@@ -172,28 +186,83 @@
   const previews = new Map();
   let cur = -1, state = 'stopped', token = 0;
 
+  // Songs are never typed into the list: people search for them (box at the top) or add a music file (button at the bottom).
   function makeRow(i) {
+    const w = document.createElement('div'); w.className = 'srow';
     const r = document.createElement('input');
-    r.className = 'song'; r.type = 'text'; r.value = pl.songs[i] || ''; r.maxLength = 60; r.autocomplete = 'off';
+    r.className = 'song'; r.type = 'text'; r.value = pl.songs[i] || ''; r.readOnly = true; r.maxLength = 80; r.autocomplete = 'off';
+    r.placeholder = 'Empty: search above';
     r.setAttribute('aria-label', 'Song ' + (i + 1));
     r.tabIndex = dock.classList.contains('open') ? 0 : -1;
-    r.readOnly = !!r.value.trim(); // filled rows play on click; double-click (or F2) to edit
-    r.addEventListener('input', () => { pl.songs[i] = r.value; if (!pl.files[i]) previews.delete(i); save(); });
-    r.addEventListener('click', () => { if (r.readOnly && !(cur === i && state === 'playing')) playFrom(i, true); });
-    r.addEventListener('dblclick', () => { if (r.readOnly) { r.readOnly = false; r.select(); } });
-    r.addEventListener('blur', () => {
-      if (r.value.trim()) { r.readOnly = true; return; }
-      if (pl.files[i]) dropFile(i); // clearing a file song's name removes the file
+    const x = document.createElement('button');
+    x.className = 'rm'; x.type = 'button'; x.textContent = '×'; x.tabIndex = -1; x.setAttribute('aria-label', 'Remove song ' + (i + 1));
+    w.classList.toggle('empty', !r.value.trim());
+    r.addEventListener('click', () => {
+      if (!r.value.trim()) { finder.focus(); return; }
+      if (!(cur === i && state === 'playing')) playFrom(i, true);
     });
     r.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { if (r.readOnly) playFrom(i, true); else r.blur(); }
-      else if (e.key === 'F2' && r.readOnly) { r.readOnly = false; r.select(); }
+      if (e.key === 'Enter') { if (r.value.trim()) playFrom(i, true); else finder.focus(); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && r.value.trim()) { e.preventDefault(); dropFile(i); }
     });
-    list.insertBefore(r, addSong);
+    x.addEventListener('click', () => dropFile(i));
+    w.append(r, x);
+    list.insertBefore(w, addSong);
     rows[i] = r;
     return r;
   }
+  // search box + results (Apple's public iTunes Search, the same service that supplies the 30-second previews)
+  const finderWrap = document.createElement('div'); finderWrap.className = 'finder';
+  const finder = document.createElement('input');
+  finder.className = 'song'; finder.type = 'search'; finder.placeholder = 'Search for a song'; finder.autocomplete = 'off'; finder.spellcheck = false; finder.maxLength = 80;
+  finder.setAttribute('aria-label', 'Search for a song to add');
+  finder.tabIndex = -1; finderWrap.appendChild(finder);
+  const hits = document.createElement('div'); hits.className = 'hits';
+  let findT = 0, findN = 0;
+  function note(t) { hits.innerHTML = ''; const d = document.createElement('div'); d.className = 'hit-note'; d.textContent = t; hits.appendChild(d); }
+  function addFromSearch(t) {
+    const title = (t.artistName + ': ' + t.trackName).toUpperCase().slice(0, 80);
+    let i = pl.songs.findIndex(x => x.trim().toUpperCase() === title);
+    if (i < 0) {
+      i = rows.findIndex((r, k) => !r.value.trim() && !pl.files[k]);
+      if (i < 0) { if (rows.length >= MAX_ROWS) { note('The playlist is full. Remove a song first.'); return; } i = rows.length; pl.songs[i] = ''; makeRow(i); }
+      pl.songs[i] = title; pl.urls[i] = t.previewUrl || ''; previews.delete(i);
+      rows[i].value = title; rows[i].parentNode.classList.remove('empty'); save();
+    }
+    finder.value = ''; hits.innerHTML = ''; list.classList.remove('searching');
+    rows[i].scrollIntoView({ block: 'nearest' });
+  }
+  async function runFind(q) {
+    const mine = ++findN;
+    note('Searching…');
+    try {
+      const res = await fetch('https://itunes.apple.com/search?' + new URLSearchParams({ term: q, media: 'music', entity: 'song', limit: '12' }));
+      const j = await res.json();
+      if (mine !== findN) return;
+      const found = (j.results || []).filter(t => t.trackName && t.artistName && t.previewUrl);
+      if (!found.length) { note('No songs found. Try another spelling, or add your own music file below.'); return; }
+      hits.innerHTML = '';
+      for (const t of found) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'hit';
+        b.textContent = t.trackName; const sm = document.createElement('small'); sm.textContent = t.artistName + (t.collectionName ? ' · ' + t.collectionName : ''); b.appendChild(sm);
+        b.addEventListener('click', () => addFromSearch(t));
+        hits.appendChild(b);
+      }
+    } catch (e) { if (mine === findN) note('Search needs an internet connection.'); }
+  }
+  finder.addEventListener('input', () => {
+    clearTimeout(findT);
+    const q = finder.value.trim();
+    list.classList.toggle('searching', !!q);
+    if (!q) { findN++; hits.innerHTML = ''; return; }
+    findT = setTimeout(() => runFind(q), 350);
+  });
+  finder.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { finder.value = ''; finder.dispatchEvent(new Event('input')); }
+    else if (e.key === 'Enter') { clearTimeout(findT); if (finder.value.trim()) runFind(finder.value.trim()); }
+  });
   list.appendChild(addSong);
+  list.prepend(finderWrap); list.insertBefore(hits, finderWrap.nextSibling);
   pl.songs.forEach((_, i) => makeRow(i));
 
   // Minimized by default; the arrow opens the song list
@@ -202,6 +271,7 @@
     toggle.setAttribute('aria-expanded', open);
     toggle.setAttribute('aria-label', open ? 'Hide playlist' : 'Show playlist');
     rows.forEach(r => r.tabIndex = open ? 0 : -1);
+    finder.tabIndex = open ? 0 : -1;
     addSong.tabIndex = open ? 0 : -1;
     fit();
   }
@@ -281,10 +351,11 @@
   const songFile = document.getElementById('songFile');
   const MAX_SONG = 80 * 1024 * 1024, MAX_ROWS = 100;
   function dropFile(i) {
-    pl.files[i] = false; pl.songs[i] = '';
-    const u = previews.get(i); if (u) URL.revokeObjectURL(u);
-    previews.delete(i); delImg('song' + i); save();
     if (cur === i) stopAll();
+    pl.files[i] = false; pl.songs[i] = ''; pl.urls[i] = '';
+    const u = previews.get(i); if (u && String(u).startsWith('blob:')) URL.revokeObjectURL(u);
+    previews.delete(i); delImg('song' + i); save();
+    rows[i].value = ''; rows[i].parentNode.classList.add('empty');
   }
   addSong.addEventListener('click', () => songFile.click());
   songFile.addEventListener('change', async () => {
@@ -297,7 +368,7 @@
       await putImg('song' + i, f);
       pl.files[i] = true; previews.delete(i);
       pl.songs[i] = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 60).toUpperCase();
-      rows[i].value = pl.songs[i]; rows[i].readOnly = true;
+      rows[i].value = pl.songs[i]; rows[i].parentNode.classList.remove('empty'); pl.urls[i] = '';
       if (added === null) added = i;
     }
     save();
@@ -316,6 +387,7 @@
       const u = blob ? URL.createObjectURL(blob) : null;
       previews.set(i, u); return u;
     }
+    if (pl.urls[i]) { previews.set(i, pl.urls[i]); return pl.urls[i]; }
     const q = rows[i].value.replace(/:/g, ' ').replace(/\s+/g, ' ').trim();
     let url = null;
     try {
