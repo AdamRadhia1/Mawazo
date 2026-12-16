@@ -85,6 +85,10 @@ ipcMain.handle('greeting', (_e, again) => {
   return { first };
 });
 ipcMain.handle('bounds', () => state.win.getBounds());
+// Opens one of the site's own pages (About Mawazo, and so on) in the browser.
+const SITE_PAGES = ['about.html', 'home.html', 'profile.html', 'privacy.html'];
+function openPage(name) { if (SITE_PAGES.includes(name)) shell.openExternal(new URL(name, SITE).toString()); }
+ipcMain.on('open-page', (_e, name) => openPage(String(name)));
 ipcMain.on('open-site', (_e, query) => {
   const u = new URL('board.html', SITE);
   if (query) u.searchParams.set('idea', String(query).slice(0, 200));
@@ -123,6 +127,7 @@ function buildMenu() {
       { label: 'Kiswahili', type: 'radio', checked: state.cfg.lang === 'sw', click: () => { state.cfg.lang = 'sw'; saveCfg(); } }] },
     { label: 'Open at login', type: 'checkbox', checked: loginOn(), click: i => setLogin(i.checked) },
     { label: 'Open the website', click: () => shell.openExternal(SITE) },
+    { label: 'About Mawazo', click: () => openPage('about.html') },
     { label: 'Ollama model', submenu: (state.models || []).map(m => ({ label: m, type: 'radio', checked: m === state.cfg.model, click: () => { state.cfg.model = m; saveCfg(); } })) },
     { type: 'separator' },
     { label: 'Turn Mawazo off (removes the menu bar icon)', click: () => app.quit() },

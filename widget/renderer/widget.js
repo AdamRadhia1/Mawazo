@@ -1,5 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id);
+  $('aboutLink').addEventListener('click', e => { e.preventDefault(); window.mawazo.openPage('about.html'); });   // the site's About Mawazo page
   const orb = $('orb'), panel = $('panel'), form = $('form'), idea = $('idea'), reply = $('reply'), actions = $('actions'), hint = $('hint'), micBtn = $('mic');
   const ORB = 132;
   let open = false, busy = false, lastSearch = '', awake = false, fromVoice = false, wakeTimer = null;

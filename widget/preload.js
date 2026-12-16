@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('mawazo', {
   ask: t => ipcRenderer.invoke('ask', t),
   openSite: q => ipcRenderer.send('open-site', q),
   openUrl: u => ipcRenderer.send('open-url', u),
+  openPage: n => ipcRenderer.send('open-page', n),
   menu: () => ipcRenderer.send('menu'),
   mic: () => ipcRenderer.invoke('mic'),
   asrReady: () => ipcRenderer.invoke('asr-ready'),

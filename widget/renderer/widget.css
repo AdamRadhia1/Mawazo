@@ -44,6 +44,8 @@ body { font-family: "Intel One Mono", ui-monospace, Menlo, monospace; font-weigh
 .reply { padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,.94); color: #1a0f0f; font-size: 12px; line-height: 1.5; text-transform: none; letter-spacing: 0; font-weight: 600; user-select: text; -webkit-user-select: text; box-shadow: 0 8px 30px rgba(0,0,0,.25); max-height: 260px; overflow: auto; }
 .reply[hidden], .actions[hidden] { display: none; }
 .actions button { width: 100%; height: 44px; border: 0; border-radius: 14px; cursor: pointer; font: inherit; font-size: 12px; text-transform: uppercase; color: #1a0f0f; background: linear-gradient(90deg, var(--c), var(--e)); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.about-link { text-align: center; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; margin: 2px 0 0; }
+.about-link a { color: #fff; text-decoration: underline; text-shadow: 0 1px 6px rgba(0,0,0,.6); cursor: pointer; }
 .hint { text-align: center; font-size: 10px; letter-spacing: .08em; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.6); min-height: 14px; }
 
 .orb-wrap { position: relative; }
