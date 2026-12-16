@@ -3,6 +3,7 @@
 (function () {
   var K = 'mawazo-trail';
   var name = function (e) { return e.split('?')[0]; };
+  if (/[?&]pre=1/.test(location.search)) return; // a page loaded out of sight is not a page you visited
   var page = location.pathname.split('/').pop() || 'home.html', cur = page + location.search;
   var trail = [];
   try { trail = JSON.parse(sessionStorage.getItem(K)) || []; } catch (e) { trail = []; }

@@ -289,6 +289,10 @@
     .site-privacy { left: 20px; bottom: 24px; }
   }
   .title-link { color: inherit; text-decoration: none; }
+  .dots i { font-style: normal; animation: dotpulse 1.2s infinite both; }
+  .dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes dotpulse { 0%, 80%, 100% { opacity: .15; } 40% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
 </style>
 </head>
 <body>
@@ -359,7 +363,8 @@
   // Carry the idea typed on the landing page into the board's search.
   // (The desktop widget sends its idea as board.html?idea=...)
   const idea = sessionStorage.getItem('mawazo-idea') || new URLSearchParams(location.search).get('idea');
-  if (idea) sessionStorage.removeItem('mawazo-idea');
+  const PRE = new URLSearchParams(location.search).get('pre') === '1'; // loaded out of sight by the landing page, which opens this page once the first results are in
+  if (idea && !PRE) sessionStorage.removeItem('mawazo-idea');
 
   // ---------- Saving ideas to wazo folders ----------
   const WZ = window.MawazoWazo;
@@ -762,6 +767,10 @@
       results.forEach((r, i) => { if (r.status === 'rejected') feed.done[q + '|' + active[i].name] = true; });
       const lists = results.map(r => (r.status === 'fulfilled' ? r.value : []));
       const items = [];
+      // photos members shared come first; the other sources follow, mixed together
+      const mi = active.indexOf(members);
+      if (mi >= 0) for (const it of lists[mi]) if (it && !feed.seen.has(it.img)) { feed.seen.add(it.img); items.push(it); }
+      if (mi >= 0) lists[mi] = [];
       for (let i = 0; lists.some(l => i < l.length); i++) {
         for (const l of lists) {
           const it = l[i];
@@ -776,7 +785,30 @@
   status.style.cssText = 'text-align:center;margin-top:24px;font-size:12px;letter-spacing:.04em;opacity:.7';
   const sentinel = document.createElement('div');
   notes.after(status, sentinel);
-  function setStatus(msg) { status.textContent = msg || ''; }
+  function setStatus(msg) { // "…" at the end becomes three dots that pulse while we wait
+    status.textContent = '';
+    if (msg && msg.endsWith('…')) {
+      status.append(msg.slice(0, -1));
+      const d = document.createElement('span'); d.className = 'dots'; d.setAttribute('aria-hidden', 'true'); d.innerHTML = '<i>.</i><i>.</i><i>.</i>';
+      status.appendChild(d);
+    } else status.textContent = msg || '';
+  }
+  // Handing the first results to the real page, so nothing is searched twice
+  function sendHandoff(items) {
+    try {
+      if (items) sessionStorage.setItem('mawazo-handoff', JSON.stringify({ idea, items, feed: { page: feed.page, done: feed.done, qi: feed.qi, round: feed.round, ti: feed.ti, count: feed.count, seen: [...feed.seen] } }));
+    } catch (e) { /* too big or blocked: the page just searches again */ }
+    parent.postMessage({ mawazoPre: 1 }, '*');
+  }
+  function takeHandoff() {
+    try {
+      const h = JSON.parse(sessionStorage.getItem('mawazo-handoff') || 'null'); sessionStorage.removeItem('mawazo-handoff');
+      if (!h || h.idea !== idea || !Array.isArray(h.items) || !h.items.length) return false;
+      Object.assign(feed, { page: h.feed.page, done: h.feed.done, qi: h.feed.qi, round: h.feed.round, ti: h.feed.ti, count: h.feed.count, seen: new Set(h.feed.seen) });
+      h.items.forEach(it => addCard({ src: it.img, alt: it.alt, href: it.url, credit: it.credit }));
+      return true;
+    } catch (e) { return false; }
+  }
 
   async function loadMore() {
     if (feed.loading || feed.ended || !feed.queries.length) return;
@@ -787,11 +819,13 @@
       if (!items) {
         feed.ended = true;
         setStatus(feed.count ? "That's everything for this search." : 'No images found. Try different words.');
+        if (PRE) sendHandoff(null);
         return;
       }
       setStatus('');
       items.forEach(it => addCard({ src: it.img, alt: it.alt, href: it.url, credit: it.credit }));
       feed.count += items.length;
+      if (PRE) { sendHandoff(items); return; } // the landing page opens the real board with these
     } catch (e) {
       feed.ended = true;
       setStatus("Couldn't load images (" + e.message + ').');
@@ -1155,7 +1189,7 @@
     } catch (err) { showToast("Couldn't copy the photo here"); }
   });
   if (viewId >= 0) startWazoView();
-  else if (idea) { startFeed(idea); loadMore(); }
+  else if (idea) { startFeed(idea); if (!PRE) takeHandoff(); loadMore(); }
 </script>
 </body>
 </html>
