@@ -35,7 +35,7 @@ main() {
   mkdir -p "$APPS"; rm -rf "$APPS/$NAME.app"
   run ditto "$SRC" "$APPS/$NAME.app" || stop "It couldn't be put in $APPS."
   xattr -cr "$APPS/$NAME.app" 2>/dev/null
-  codesign --force --deep --sign - "$APPS/$NAME.app" >/dev/null 2>&1
+  codesign --force --deep --sign - "$APPS/$NAME.app" >/dev/null 2>&1; touch "$APPS/$NAME.app"
   # a leftover from the earlier version of this installer (which needed Node and Terminal)
   rm -f "$HOME/.mawazo-widget-home"
   echo "  $APPS/$NAME.app"; echo
