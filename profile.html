@@ -153,23 +153,20 @@
   .wazo-count[hidden] { display: none; }
   .panel.deleting .wazo-lock, .panel.deleting .wazo-more { pointer-events: none; }
   .wazo-count:hover { background: rgba(26,15,15,.95); }
-  .add-wazo {
-    position: absolute; left: 29px; bottom: 22px; width: 46px; height: 45px; padding: 0; border: 0; background: none;
-    transition: transform .15s, filter .15s;
+  /* Add / delete a wazo: lavender circles with a dark outline, like the + on the board */
+  .add-wazo, .rm-wazo {
+    position: absolute; bottom: 22px; width: 46px; height: 46px; padding: 0; cursor: pointer;
+    display: grid; place-items: center;
+    border: 2px solid #000; border-radius: 50%; background: #b4baf8; color: #111;
+    transition: transform .15s, background .15s;
   }
-  .add-wazo img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .add-wazo span { position: relative; display: block; font-size: 40px; line-height: 45px; color: #fff; text-align: center; }
-  .add-wazo:hover { filter: brightness(1.1); }
-  .add-wazo:active { transform: scale(.85); }
-  .rm-wazo {
-    position: absolute; left: 87px; bottom: 22px; width: 46px; height: 45px; padding: 0; border: 0; background: none;
-    transition: transform .15s, filter .15s;
-  }
-  .rm-wazo img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .rm-wazo span { position: relative; display: block; font-size: 40px; line-height: 45px; color: #fff; text-align: center; }
-  .rm-wazo:hover { filter: brightness(1.1); }
-  .rm-wazo:active { transform: scale(.85); }
-  .rm-wazo[aria-pressed="true"] img { filter: hue-rotate(200deg) saturate(2); }
+  .add-wazo { left: 29px; }
+  .rm-wazo { left: 87px; }
+  .add-wazo img, .rm-wazo img { display: none; }
+  .add-wazo span, .rm-wazo span { position: relative; display: block; font-size: 32px; font-weight: 700; line-height: 1; margin-top: -2px; color: #111; text-align: center; }
+  .add-wazo:hover, .rm-wazo:hover { background: #a3aaf2; }
+  .add-wazo:active, .rm-wazo:active { transform: scale(.88); }
+  .rm-wazo[aria-pressed="true"] { background: #8e96ee; }
   .rm-hint { position: absolute; left: 147px; bottom: 34px; font-size: 14px; display: none; }
   .panel.deleting .rm-hint { display: block; }
   .wazo[hidden] { display: none; }

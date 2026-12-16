@@ -236,7 +236,7 @@
   /* NEXT: another way to send the idea besides Enter, under the box at its right edge */
   .enter {
     position: absolute; right: 3px; top: calc(100% + 10px);
-    width: 48px; height: 24px; padding: 0; border: 0; border-radius: 7px;
+    min-width: 48px; width: auto; height: 24px; padding: 0 9px; border: 0; border-radius: 7px; white-space: nowrap; /* grows to fit longer words, like ENDELEA */
     background: var(--input-bg); color: #000; cursor: pointer;
     font: inherit; font-size: 13px; font-weight: 700; text-transform: uppercase; line-height: 24px; text-align: center;
   }

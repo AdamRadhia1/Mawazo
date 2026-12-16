@@ -8,7 +8,7 @@
 
   var PAIRS = [
     // ---- on every page
-    ['Profile', 'Wasifu'], ['Shuffle', 'Changanya'], ['Reshuffle', 'Changanya upya'], ['Back', 'Rudi'],
+    ['Profile', 'Profile'], ['Shuffle', 'Changanya'], ['Reshuffle', 'Changanya upya'], ['Back', 'Rudi'],
     ['Dark mode', 'Hali ya giza'], ['About Mawazo', 'Kuhusu Mawazo'], ['Privacy Policy', 'Sera ya Faragha'],
     ['Kiswahili', 'English'], ['Add wazo', 'Ongeza wazo'], ['Remove', 'Ondoa'], ['Upload', 'Pakia'], ['Enter', 'Ingiza'], ['Next', 'Endelea'], ['Mawazo \u2014 Board', 'Mawazo \u2014 Ubao'],
     ['Mawazo, main page', 'Mawazo, ukurasa mkuu'], ['Mawazo, back to the main page', 'Mawazo, rudi kwenye ukurasa mkuu'],
@@ -18,7 +18,7 @@
     ['To alleviate creative blocks', 'Kupunguza vikwazo vya ubunifu'],
     ['What are you thinking?', 'Unafikiria nini?'],
     ['Scan an image to find similar ideas', 'Skani picha ili kupata mawazo yanayofanana'],
-    ['Download Mawazo', 'Pakua Mawazo'],
+    ['Download Mawazo', 'Download Mawazo yako'],
     ['A little orb for your Mac desktop. Say “hey Mawazo” or type, and it brings your ideas here. Works on any Mac with Apple Silicon, with nothing else to install. Paste this into Terminal:',
       'Kiorbu kidogo cha eneo-kazi la Mac yako. Sema “hey Mawazo” au andika, nayo italeta mawazo yako hapa. Inafanya kazi kwenye Mac yoyote yenye Apple Silicon, bila kuhitaji kusakinisha kitu kingine. Bandika hii kwenye Terminal:'],
     ['Finding images', 'Inatafuta picha'], ['Loading more', 'Inapakia zaidi'], ['Loading results', 'Inapakia matokeo'],
@@ -198,7 +198,7 @@
 
   function doText(n) {
     var p = n.parentNode;
-    if (p && (SKIP[p.nodeName] || (p.closest && p.closest('[data-no-i18n]')))) return;
+    if (p && (SKIP[p.nodeName] || (p.closest && p.closest('[data-no-i18n]')) || (p.hasAttribute && p.hasAttribute('data-mode')))) return;
     var rec = TEXT.get(n), v = n.nodeValue;
     if (rec && v === rec.out) { if (lang !== 'sw') { n.nodeValue = rec.en; TEXT.delete(n); } return; }
     if (rec) TEXT.delete(n);
@@ -209,7 +209,7 @@
     TEXT.set(n, { en: v, out: out }); n.nodeValue = out;
   }
   function doAttrs(el) {
-    if (!el.getAttribute || (el.closest && el.closest('[data-no-i18n]'))) return;
+    if (!el.getAttribute || (el.closest && (el.closest('[data-no-i18n]') || el.closest('.mode')))) return;
     var rec = ATTR.get(el);
     ATTRS.forEach(function (a) {
       var v = el.getAttribute(a);
@@ -232,7 +232,19 @@
     var w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT), n;
     while ((n = w.nextNode())) { if (n.nodeType === 3) doText(n); else doAttrs(n); }
   }
-  function all() { document.documentElement.lang = lang === 'sw' ? 'sw' : 'en'; walk(document.documentElement); }
+  // The dark mode switch: in Kiswahili it says what tapping it brings: "Usiku" (night) while the page is light, "Mchana" (day) while it is dark
+  function modeLabels() {
+    document.querySelectorAll('.mode').forEach(function (l) {
+      var s = l.querySelector(':scope > span'), cb = l.querySelector('input');
+      if (!s) return;
+      s.setAttribute('data-mode', '1');
+      var t = lang === 'sw' ? (document.body && document.body.classList.contains('light') ? 'Usiku' : 'Mchana') : 'Dark mode';
+      if (s.textContent !== t) s.textContent = t;
+      if (cb) cb.setAttribute('aria-label', t);
+    });
+  }
+  function all() { document.documentElement.lang = lang === 'sw' ? 'sw' : 'en'; modeLabels(); walk(document.documentElement); }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'mode') setTimeout(modeLabels, 0); });
 
   var mo = new MutationObserver(function (list) {
     for (var i = 0; i < list.length; i++) {
