@@ -32,7 +32,7 @@
     const d = drag; drag = null;
     if (d.moved) window.mawazo.drop(); else { setOpen(!open); }
   });
-  $('x').addEventListener('click', e => { e.stopPropagation(); hush(); setOpen(false); window.mawazo.hide(); });
+  $('x').addEventListener('click', e => { e.stopPropagation(); setOpen(false); window.mawazo.hide(); });
   window.mawazo.onPop(() => { orb.classList.remove('pop'); void orb.offsetWidth; orb.classList.add('pop'); });
   orb.addEventListener('contextmenu', e => { e.preventDefault(); window.mawazo.menu(); });
 
@@ -56,32 +56,23 @@
     const m = t.toLowerCase().match(/\b(?:number |option |the )?(1|2|3|one|two|three|first|second|third)\b/);
     return m ? String(WORDS[m[1]] || m[1]) : null;
   }
-  // Her voice is the person's own recording, cloned into short fixed lines (assets/voice/<name>.m4a).
-  // There is no computer voice: longer text is shown on screen. She does not listen while she speaks.
-  let talking = false, current = null;
-  function play(name, then) {
-    try { if (current) current.pause(); } catch {}
-    const a = new Audio(`assets/voice/${name}.m4a`); current = a; talking = true;
-    const end = () => { setTimeout(() => { talking = false; if (then) then(); }, 500); };
-    a.onended = end; a.onerror = end; a.play().catch(end);
-  }
-  function hush() { try { if (current) current.pause(); } catch {} talking = false; }
+  // She does not speak aloud: replies are shown on screen. (She only listens, for "hey Mawazo".)
+  let talking = false;
   async function ask(text) {
     if (!text || busy) return;
-    busy = true; actions.hidden = true; say(''); hint.textContent = 'Thinking…'; if (fromVoice) play('thinking');
+    busy = true; actions.hidden = true; say(''); hint.textContent = 'Thinking…';
     setOpen(true); orb.classList.add('spinning'); idea.value = text;
     const r = await window.mawazo.ask(text);
     orb.classList.remove('spinning'); busy = false; hint.textContent = '';
-    if (r.error) { say(r.error); if (fromVoice && /Ollama/.test(r.error)) play('noollama'); fromVoice = false; return; }
+    if (r.error) { say(r.error); fromVoice = false; return; }
     if (r.searchOnly) {            // she picked search words: take the person to the website
-      lastSearch = r.search; say(`Looking for “${r.search}”…`); if (fromVoice) play('searching');
+      lastSearch = r.search; say(`Looking for “${r.search}”…`);
       fromVoice = false; idea.value = ''; setTimeout(() => window.mawazo.openSite(r.search), 1200); return;
     }
     say(r.reply, r.options); lastSearch = r.search || text;
     if (r.search) { actions.hidden = false; fit(); }
-    // she says a short line in her own voice; the details stay on screen. After the directions, keep listening for a pick.
-    if (fromVoice) play(r.options ? 'directions' : (r.identity ? 'whoami' : 'listening'), r.options ? () => { if (listening) { fromVoice = true; wake(); } } : null);
-    else fromVoice = false; idea.value = '';
+    // after the directions, keep listening so the person can just say "two"
+    if (fromVoice && r.options) { if (listening) wake(); } else fromVoice = false; idea.value = '';
     if (!r.options) { /* keep what they typed for follow-ups */ }
   }
   form.addEventListener('submit', e => { e.preventDefault(); fromVoice = false; ask(idea.value.trim()); });
@@ -112,13 +103,13 @@
   }
   function endAwake() { awake = false; clearTimeout(wakeTimer); orb.classList.remove('listening'); hint.textContent = ''; }
   function wake() {
-    awake = true; fromVoice = true; window.mawazo.show(); setOpen(true); play('listening'); hint.textContent = 'Listening…'; orb.classList.add('listening');
+    awake = true; fromVoice = true; window.mawazo.show(); setOpen(true); hint.textContent = 'Listening…'; orb.classList.add('listening');
     clearTimeout(wakeTimer); wakeTimer = setTimeout(() => { endAwake(); }, 9000);
   }
   async function heard(samples) {
     if (busy || talking) return;
     const text = await window.mawazo.transcribe(samples);
-    if (!text || /^\[.*\]$|^\(.*\)$/.test(text)) { if (awake) { play('again'); } return; }       // Whisper writes [BLANK_AUDIO] for silence
+    if (!text || /^\[.*\]$|^\(.*\)$/.test(text)) { if (awake) hint.textContent = "Didn't catch that. Say it again."; return; }       // Whisper writes [BLANK_AUDIO] for silence
     if (!awake) {
       const rest = afterWake(text);
       if (rest === null) return;
@@ -176,7 +167,7 @@
     await new Promise(r => setTimeout(r, 1100));        // let her finish bouncing in
     setOpen(true); say(GREETING); orb.classList.add('spinning');
     const done = () => { orb.classList.remove('spinning'); setTimeout(() => { if (!busy && !awake) { say(''); setOpen(false); } }, 4000); };
-    const a = new Audio(g.file || 'assets/greeting.m4a'); talking = true; const fin = () => { talking = false; done(); }; a.onended = fin; a.onerror = fin; a.play().catch(fin);
+    setTimeout(done, 3500);
   }
   greet();
   window.mawazo.onGreet(() => greet(true));
