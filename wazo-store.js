@@ -19,6 +19,17 @@
   addEventListener('storage', e => { if (e.key === KEY) memo = null; });
   addEventListener('pageshow', () => { memo = null; });
   const items = id => (load().saved[id] || []);
+  // Photos a person added to a wazo are kept on this device (IndexedDB, the same store the profile page uses).
+  const idb = () => new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('no indexedDB'));
+    const r = indexedDB.open('mawazo-profile', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('imgs');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const blobOp = (mode, fn) => idb().then(d => new Promise((res, rej) => {
+    const t = d.transaction('imgs', mode), req = fn(t.objectStore('imgs'));
+    t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error);
+  }));
 
   window.MawazoWazo = {
     // wazos that have been started: they have a name or at least one saved idea
@@ -27,7 +38,7 @@
       o.wazo.forEach((name, id) => {
         if (o.deleted[id]) return;
         const it = items(id), n = (name || '').trim();
-        if (n || it.length) out.push({ id, name: n || 'Untitled wazo', count: it.length, thumb: it[0] ? it[0].src : '' });
+        if (n || it.length) out.push({ id, name: n || 'Untitled wazo', count: it.length, thumb: (it.find(i => !i.own) || {}).src || '' });
       });
       return out;
     },
@@ -39,10 +50,20 @@
       const o = load(), n = (o.wazo[id] || '').trim();
       return o.deleted[id] ? null : { id, name: n || 'Untitled wazo', items: items(id).slice() };
     },
+    blob(key) { return blobOp('readonly', s => s.get(key)).catch(() => null); },
     remove(id, src) {
-      const o = load();
+      const o = load(), gone = items(id).find(i => i.src === src);
       o.saved[id] = items(id).filter(i => i.src !== src);
-      return write();
+      const ok = write();
+      if (gone && gone.own) this.dropOwn(gone.key);   // a photo of your own is deleted for good, and unshared if it was shared
+      return ok;
+    },
+    dropOwn(key) {
+      blobOp('readwrite', s => s.delete(key)).catch(() => {});
+      const rec = (load().sharedPath || {})[key];
+      if (rec && rec.path && window.MawazoShare) {
+        MawazoShare.unshare(rec.path).then(ok => { if (ok) { const o = load(); if (o.sharedPath) { delete o.sharedPath[key]; write(); } } });
+      }
     },
     has(id, src) { return items(id).some(i => i.src === src); },
     add(id, d) {

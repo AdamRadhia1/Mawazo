@@ -439,10 +439,10 @@
   const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
   let sel = null; // the selected tile, if any
 
-  function makeCard({ src, alt, href, credit, removable }) {
+  function makeCard({ src, alt, href, credit, removable, orig }) {
     const wrap = document.createElement('div');
     wrap.className = 'pic';
-    wrap._d = { src, alt, href, credit, removable };
+    wrap._d = { src, alt, href, credit, removable, orig };
     const img = new Image();
     img.alt = alt || '';
     img.draggable = false;
@@ -989,7 +989,7 @@
   const viewParam = new URLSearchParams(location.search).get('wazo');
   const viewId = viewParam !== null && /^\d+$/.test(viewParam) ? +viewParam : -1;
   function removeSaved(wrap) {
-    WZ.remove(viewId, wrap._d.src);
+    WZ.remove(viewId, wrap._d.orig || wrap._d.src);
     flip(() => {
       if (sel === wrap) { lensStop(); unmark(wrap); sel = null; }
       wrap.remove();
@@ -1002,7 +1002,7 @@
     document.getElementById('wazoTitle').innerHTML = esc(w.name) + '<small>' + n + (n === 1 ? ' idea' : ' ideas') + '</small>';
     if (!n && !notes.querySelector('.pic')) setStatus('Nothing saved here yet. Press + on any image to save it.');
   }
-  function startWazoView() {
+  async function startWazoView() {
     document.getElementById('reshuffle').style.display = 'none';
     const back = document.querySelector('.nav-back'); back.href = 'profile.html';
     const w = WZ.get(viewId);
@@ -1010,7 +1010,16 @@
     feed.ended = true; // no endless feed in here, just what was saved
     document.title = 'Mawazo — ' + w.name;
     document.getElementById('wazoTitle').hidden = false;
-    w.items.forEach(it => addCard({ src: it.src, alt: it.alt, href: it.href, credit: it.credit, removable: true }));
+    for (const it of w.items) {
+      let src = it.src;
+      if (it.own) {   // a photo the person added themselves: read it from this device
+        const b = await WZ.blob(it.key);
+        if (!b) continue;
+        src = URL.createObjectURL(b);
+      }
+      addCard({ src, alt: it.alt, href: it.href, credit: it.credit, removable: true, orig: it.src });
+    }
+    if (!notes.children.length) setStatus('Nothing in this wazo yet. On your profile, tap the ⋯ button on it to add photos, or save ideas from the board with +.');
     refreshTitle();
   }
   if (viewId >= 0) startWazoView();

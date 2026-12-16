@@ -149,6 +149,7 @@
     background: rgba(26,15,15,.78); color: #fff; font-size: 12px; text-transform: none;
   }
   .wazo-count[hidden] { display: none; }
+  .panel.deleting .wazo-lock, .panel.deleting .wazo-more { pointer-events: none; }
   .wazo-count:hover { background: rgba(26,15,15,.95); }
   .add-wazo {
     position: absolute; left: 29px; bottom: 22px; width: 46px; height: 45px; padding: 0; border: 0; background: none;
@@ -277,6 +278,7 @@
 </main>
 
 <input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="files" accept="image/*" multiple hidden>
 <a class="site-privacy" href="privacy.html">Privacy Policy</a>
 
 <script src="label-embeddings.js"></script>
@@ -370,7 +372,7 @@
       if (key === 'cover') st.banner = { type: 'file' };
       else if (key.startsWith('wazo')) { delete st.covers[key.slice(4)]; refreshWazo(+key.slice(4)); }
       save();
-      if (key.startsWith('wazo') && st.pub[+key.slice(4)]) shareWazo(+key.slice(4), blob);   // a public wazo shares its new photo
+      if (key.startsWith('wazo') && st.pub[+key.slice(4)]) shareWazo(+key.slice(4), key, blob).then(ok => ok && tell(SHARED_MSG));   // a public wazo shares its new photo
     } catch (e) { /* not a readable image: leave things as they were */ }
   });
   const cover = document.getElementById('cover'), avatar = document.getElementById('avatar');
@@ -390,8 +392,8 @@
     inp.addEventListener('input', () => { st.wazo[id] = inp.value; save(); });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
     const card = document.createElement('button');
-    card.className = 'wazo-card'; card.type = 'button'; card.setAttribute('aria-label', 'Wazo options: change cover photo or delete');
-    card.innerHTML = '<span>Add Cover Photo</span>';
+    card.className = 'wazo-card'; card.type = 'button'; card.setAttribute('aria-label', 'Open this wazo');
+    card.innerHTML = '<span>Empty wazo</span>';
     const cnt = document.createElement('button');
     cnt.className = 'wazo-count'; cnt.type = 'button'; cnt.hidden = true;
     cnt.addEventListener('click', () => { location.href = 'board.html?wazo=' + id; }); // opens in the same view as the results
@@ -402,7 +404,7 @@
     }, true);
     fig.hidden = !!st.deleted[id];
     bindPhoto('wazo' + id, document.createElement('span'), card, 700); // the card opens a menu; the menu starts the photo picker
-    card.addEventListener('click', () => openMenu(id, card));
+    card.addEventListener('click', () => { location.href = 'board.html?wazo=' + id; });   // one click opens the folder
     return fig;
   }
   const encUrl = u => String(u).replace(/"/g, '%22');
@@ -411,10 +413,19 @@
     const list = st.saved[id] || [], n = list.length;
     const cnt = fig.querySelector('.wazo-count'), card = fig.querySelector('.wazo-card');
     cnt.hidden = !n; cnt.textContent = n + (n === 1 ? ' idea' : ' ideas');
-    if (!card.classList.contains('has-img')) { // an uploaded photo wins; then a saved idea picked as the cover; else the latest saved idea
+    if (!card.classList.contains('has-img')) { // an uploaded cover wins; then a saved idea or photo picked as the cover; else the latest one
       const c = st.covers[id], use = (c && list.some(i => i.src === c)) ? c : (n ? list[0].src : '');
-      card.style.backgroundImage = use ? 'url("' + encUrl(use) + '")' : '';
-      card.classList.toggle('has-saved', !!use);
+      if (use.startsWith('idb:')) {   // a photo the person added to this wazo is stored on this device
+        card.classList.add('has-saved');
+        getImg(use.slice(4)).then(b => {
+          if (!b || card.classList.contains('has-img')) return;
+          if (card._u) URL.revokeObjectURL(card._u);
+          card._u = URL.createObjectURL(b); card.style.backgroundImage = 'url("' + card._u + '")';
+        });
+      } else {
+        card.style.backgroundImage = use ? 'url("' + encUrl(use) + '")' : '';
+        card.classList.toggle('has-saved', !!use);
+      }
     }
   }
   const refreshAll = () => { for (let i = 0; i < wazosEl.children.length; i++) refreshWazo(i); };
@@ -537,7 +548,7 @@
   function openWazoPicker(id) {
     const card = wazosEl.children[id].querySelector('.wazo-card');
     openPicker({
-      title: (st.wazo[id] || '').trim() || 'Cover photo', gradients: false, ideas: st.saved[id] || [],
+      title: (st.wazo[id] || '').trim() || 'Cover photo', gradients: false, ideas: (st.saved[id] || []).filter(i => !i.own),
       onIdea: src => { clearPhoto('wazo' + id, card); st.covers[id] = src; save(); refreshWazo(id); },
       onFile: () => { fileEl.dataset.key = 'wazo' + id; fileEl.click(); }
     });
@@ -548,14 +559,14 @@
   // Pressing a wazo asks what to do with it: pick a cover photo from your device, or delete it
   const menu = document.createElement('div');
   menu.className = 'wz-menu'; menu.setAttribute('role', 'menu'); menu.hidden = true;
-  menu.innerHTML = '<button type="button" role="menuitem" data-act="idea">Pick a saved idea</button><button type="button" role="menuitem" data-act="photo"></button><button type="button" role="menuitem" data-act="privacy"></button><button type="button" role="menuitem" data-act="delete" class="danger">Delete wazo</button>';
+  menu.innerHTML = '<button type="button" role="menuitem" data-act="idea">Pick a saved idea</button><button type="button" role="menuitem" data-act="addphotos">Add photos</button><button type="button" role="menuitem" data-act="photo"></button><button type="button" role="menuitem" data-act="privacy"></button><button type="button" role="menuitem" data-act="delete" class="danger">Delete wazo</button>';
   panel.appendChild(menu);
   let menuId = -1;
   function closeMenu() { menu.hidden = true; menuId = -1; }
   function openMenu(id, card) {
     menuId = id;
-    menu.querySelector('[data-act="photo"]').textContent = card.classList.contains('has-img') ? 'Upload a different photo' : 'Upload a photo';
-    menu.querySelector('[data-act="idea"]').hidden = !(st.saved[id] || []).length;
+    menu.querySelector('[data-act="photo"]').textContent = card.classList.contains('has-img') ? 'Change cover photo' : 'Set a cover photo';
+    menu.querySelector('[data-act="idea"]').hidden = !(st.saved[id] || []).some(i => !i.own);
     menu.querySelector('[data-act="privacy"]').textContent = st.pub[id] ? 'Make private (add the lock)' : 'Make public (remove the lock)';
     menu.hidden = false;
     const r = card.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
@@ -570,77 +581,133 @@
       if (st.pub[id] && !confirm('This wazo is public. The photo you upload will be shared with other Mawazo members and can appear in their search results when it matches. Continue?')) return;
       fileEl.dataset.key = 'wazo' + id; fileEl.click();
     }
+    else if (b.dataset.act === 'addphotos') {
+      if (st.pub[id] && !confirm('This wazo is public. The photos you add will be shared with other Mawazo members and can appear in their search results when they match. Continue?')) return;
+      filesEl.dataset.id = id; filesEl.click();
+    }
     else if (b.dataset.act === 'privacy') togglePublic(id);
     else if (b.dataset.act === 'idea') openWazoPicker(id);
     else deleteWazo(id);
   });
-  document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.wazo-card')) closeMenu(); }, true);
+  document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.wazo-more')) closeMenu(); }, true);
   addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
   addEventListener('scroll', closeMenu, { passive: true });
 
+  // ---------- Adding your own photos to a wazo ----------
+  // Photos you add live on this device (like the cover photo) and show in the wazo next to your saved ideas.
+  const filesEl = document.getElementById('files');
+  filesEl.addEventListener('change', async () => {
+    const id = +filesEl.dataset.id, picked = [...filesEl.files];
+    filesEl.value = '';
+    if (!picked.length || !Number.isInteger(id)) return;
+    const room = Math.max(0, 200 - (st.saved[id] || []).length);
+    let added = 0, shared = 0;
+    for (const f of picked.slice(0, room)) {
+      try {
+        const blob = await shrink(f, 1400);
+        const key = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        await putImg(key, blob);
+        st.saved[id] = [{ src: 'idb:' + key, alt: 'My photo', href: '', credit: 'You', own: true, key }].concat(st.saved[id] || []);
+        flush(); refreshWazo(id); added++;
+        if (st.pub[id]) { tell('Scanning your photo on this device before sharing it…'); if (await shareWazo(id, key, blob)) shared++; }
+      } catch (e) { /* not a readable picture: skip it */ }
+    }
+    if (!added) tell(picked.length && !room ? 'This wazo is full.' : "Those files couldn't be read as pictures.");
+    else if (st.pub[id] && shared) tell(shared === 1 ? SHARED_MSG : shared + ' photos shared. They can now appear in other members’ search results when they match. Make the wazo private to take them back.');
+    else if (!st.pub[id]) tell(added + (added === 1 ? ' photo' : ' photos') + ' added. This wazo is private, so only you can see ' + (added === 1 ? 'it' : 'them') + '.');
+  });
+
   // ---------- Public or private wazos ----------
-  // A wazo is private unless its owner makes it public. Only the photo UPLOADED to a public wazo is shared (never saved ideas
-  // from the board, the profile picture or the banner). It is scanned on this device, then shared with its keywords.
+  // Every wazo is private unless its owner makes it public. Only photos UPLOADED to a public wazo are shared (never saved ideas
+  // from the board, the profile picture or the banner). Each is scanned on this device, then shared with its keywords.
   const notice = document.createElement('div');
   notice.setAttribute('role', 'status'); notice.hidden = true;
   notice.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(92vw,520px);padding:12px 16px;border-radius:14px;background:#1a0f0f;color:#fff;font-size:14px;line-height:1.4;z-index:50;box-shadow:0 8px 30px rgba(0,0,0,.4)';
   document.body.appendChild(notice);
   let noticeTimer = 0;
   function tell(msg) { notice.textContent = msg; notice.hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { notice.hidden = true; }, 7000); }
-  // A private wazo wears a lock in the top-left corner of its card, like a private board on Pinterest. A public wazo has none.
-  const LOCK = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1a0f0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1" fill="#1a0f0f"/></svg>';
+  const SHARED_MSG = 'Shared. This photo can now appear in other members’ search results when it matches. Make the wazo private to take it back.';
+  // The lock sits in the bottom-right corner of every wazo: closed = private, open = public. Tap it to switch.
+  const LOCKED = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1a0f0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1" fill="#1a0f0f"/></svg>';
+  const UNLOCKED = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#1a0f0f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/><circle cx="12" cy="16" r="1" fill="#1a0f0f"/></svg>';
   function paintVis(id) {
     const fig = wazosEl.children[id]; if (!fig) return;
     let b = fig.querySelector('.wazo-lock');
     if (!b) {
-      b = document.createElement('span'); b.className = 'wazo-lock'; b.innerHTML = LOCK;
-      b.style.cssText = 'position:absolute;left:14px;top:48px;width:40px;height:40px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.25)';
+      b = document.createElement('button'); b.type = 'button'; b.className = 'wazo-lock';
+      b.style.cssText = 'position:absolute;right:10px;bottom:10px;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.3)';
+      b.addEventListener('click', e => { e.stopPropagation(); togglePublic(id); });
       fig.appendChild(b);
     }
+    if (!fig.querySelector('.wazo-more')) {
+      const m = document.createElement('button'); m.type = 'button'; m.className = 'wazo-more'; m.setAttribute('aria-haspopup', 'menu');
+      m.style.cssText = 'position:absolute;right:10px;top:44px;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.3)';
+      m.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="#1a0f0f" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+      m.title = 'Options';
+      m.addEventListener('click', e => { e.stopPropagation(); if (!menu.hidden && menuId === id) closeMenu(); else openMenu(id, fig.querySelector('.wazo-card')); });
+      fig.appendChild(m);
+    }
     const isPublic = !!st.pub[id] && !st.deleted[id];
-    b.hidden = isPublic; b.style.display = isPublic ? 'none' : 'flex';
-    b.title = 'Private: only you can see this wazo';
-    b.setAttribute('role', 'img'); b.setAttribute('aria-label', 'Private wazo');
+    b.innerHTML = isPublic ? UNLOCKED : LOCKED;
+    b.title = isPublic ? 'Public: tap to make it private' : 'Private: only you can see it. Tap to make it public';
+    b.setAttribute('aria-label', isPublic ? 'Public wazo. Make it private' : 'Private wazo. Make it public');
     const card = fig.querySelector('.wazo-card');
-    if (card) card.setAttribute('aria-label', 'Wazo options: change cover photo, make ' + (isPublic ? 'private' : 'public') + ', or delete');
+    if (card) card.setAttribute('aria-label', 'Open ' + ((st.wazo[id] || '').trim() || 'this wazo'));
+    const more = fig.querySelector('.wazo-more');
+    if (more) more.setAttribute('aria-label', 'Options for ' + ((st.wazo[id] || '').trim() || 'this wazo') + ': add photos, change cover, make ' + (isPublic ? 'private' : 'public') + ', or delete');
   }
-  async function shareWazo(id, blob) {
-    blob = blob || await getImg('wazo' + id);
-    if (!blob) return;
-    tell('Scanning your photo on this device before sharing it…');
+  // Keys of the photos a wazo owns: its cover photo, and every photo added to it.
+  const ownKeys = id => ['wazo' + id].concat((st.saved[id] || []).filter(i => i.own).map(i => i.key));
+  async function shareWazo(id, key, blob) {
+    blob = blob || await getImg(key);
+    if (!blob) return false;
     const r = await MawazoShare.share(blob);
-    if (r.error) { tell(r.error); return; }
-    const old = st.sharedPath[id];
-    st.sharedPath[id] = r.path; save();
-    if (old) MawazoShare.unshare(old);
-    tell('Shared. This photo can now appear in other members’ search results when it matches. Make the wazo private to take it back.');
+    if (r.error) { tell(r.error); return false; }
+    const old = st.sharedPath[key];
+    st.sharedPath[key] = { path: r.path, wid: id }; flush();
+    if (old && old.path) MawazoShare.unshare(old.path);
+    return true;
   }
-  async function unshareWazo(id) {
-    const path = st.sharedPath[id]; if (!path) return;
-    if (await MawazoShare.unshare(path)) { delete st.sharedPath[id]; save(); }
-    // if the server can't be reached, the path is kept and removal is retried the next time this page opens
+  async function unshareKey(key) {
+    const rec = st.sharedPath[key]; if (!rec) return true;
+    if (await MawazoShare.unshare(rec.path)) { delete st.sharedPath[key]; save(); return true; }
+    return false;   // the server couldn't be reached: the record stays and removal is retried when this page opens again
+  }
+  async function shareAll(id) {
+    tell('Scanning your photos on this device before sharing…');
+    let n = 0;
+    for (const key of ownKeys(id)) {
+      if (st.sharedPath[key]) continue;
+      const b = await getImg(key); if (!b) continue;
+      if (await shareWazo(id, key, b)) n++; else return;
+    }
+    if (n) tell(n === 1 ? SHARED_MSG : n + ' photos shared. They can now appear in other members’ search results when they match. Make the wazo private to take them back.');
+    else tell('This wazo is public. Photos you add to it will be shared with other members.');
   }
   async function togglePublic(id) {
-    const has = wazosEl.children[id].querySelector('.wazo-card').classList.contains('has-img');
     if (!st.pub[id]) {
-      if (!confirm('Make this wazo public?\n\nThe photo you upload to it is scanned on your device for keywords, then shared with other Mawazo members. It can appear in their search results when it matches what they look for. Your name is never attached. You can make it private again at any time and the shared copy is deleted.')) return;
-      st.pub[id] = true; save(); paintVis(id);
-      if (has) shareWazo(id); else tell('This wazo is public. A photo you upload to it will be shared with other members.');
+      if (!confirm('Make this wazo public?\n\nThe photos you add to it are scanned on your device for keywords, then shared with other Mawazo members. They can appear in their search results when they match what they look for. Your name is never attached. You can make it private again at any time and the shared copies are deleted.')) return;
+      st.pub[id] = true; flush(); paintVis(id);
+      shareAll(id);
     } else {
-      st.pub[id] = false; save(); paintVis(id);
-      tell('This wazo is private again.');
-      unshareWazo(id);
+      st.pub[id] = false; flush(); paintVis(id);
+      tell('This wazo is private again. Its shared photos are being removed.');
+      ownKeys(id).forEach(unshareKey);
     }
   }
   for (let i = 0; i < wazosEl.children.length; i++) paintVis(i);
-  Object.keys(st.sharedPath).forEach(k => { if (!st.pub[k] || st.deleted[k]) unshareWazo(k); });   // finish any removal that didn't get through
+  Object.keys(st.sharedPath).forEach(k => {   // finish any removal that didn't get through
+    const rec = st.sharedPath[k];
+    if (rec && typeof rec === 'object' && (!st.pub[rec.wid] || st.deleted[rec.wid] || !ownKeys(rec.wid).includes(k))) unshareKey(k);
+  });
 
   function deleteWazo(id) {
     const fig = wazosEl.children[id]; if (!fig) return;
     const name = (st.wazo[id] || '').trim(), n = (st.saved[id] || []).length, photo = fig.querySelector('.wazo-card').classList.contains('has-img');
     if ((name || n || photo) && !confirm('Delete "' + (name || 'this wazo') + '"' + (n ? ' and its ' + n + (n === 1 ? ' idea' : ' ideas') : '') + '?')) return;
-    st.deleted[id] = true; st.wazo[id] = ''; delete st.saved[id]; delete st.pub[id]; delImg('wazo' + id); save();
-    paintVis(id); unshareWazo(id);   // a deleted wazo's shared photo is deleted too
+    const keys = ownKeys(id);
+    st.deleted[id] = true; st.wazo[id] = ''; delete st.saved[id]; delete st.pub[id]; keys.forEach(k => delImg(k)); save();
+    paintVis(id); keys.forEach(unshareKey);   // a deleted wazo's photos, shared or not, are deleted too
     const done = () => { fig.hidden = true; fig.classList.remove('picked'); if (!visibleWazos()) setDeleting(false); };
     picked = -1; rmBtn.classList.remove('armed'); rmHint.textContent = 'Tap the wazo you want to delete';
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) done();
